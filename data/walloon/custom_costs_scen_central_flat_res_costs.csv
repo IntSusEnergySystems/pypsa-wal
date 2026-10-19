@@ -135,3 +135,7 @@ all,biogas plus hydrogen,investment,1111.8905,EUR/kW_CH4,"Held flat at the 2025 
 all,biogas plus hydrogen,FOM,4.0,%/year,"Held flat at the 2025 value (scripts/walloon_scripts/build_flat_res_costs.py): renewable cost sensitivity, no learning after 2025",
 all,biogas plus hydrogen,VOM,5.2947,EUR/MWh_CH4,"Held flat at the 2025 value (scripts/walloon_scripts/build_flat_res_costs.py): renewable cost sensitivity, no learning after 2025",
 all,biogas plus hydrogen,lifetime,25.0,years,"Held flat at the 2025 value (scripts/walloon_scripts/build_flat_res_costs.py): renewable cost sensitivity, no learning after 2025",
+all,nuclear,FOM,1.9063,%/year,"Cabinet, mail du 16/10/2026",added 2026-10-18 (was technology-data 1.27)
+all,nuclear,VOM,3.168,EUR/MWh_e,"Cabinet, mail du 16/10/2026",VOM without fuel: the cabinet's 0.142 MEUR/MW/a included VOM and fuel (ICEDD). Added 2026-10-18 (was technology-data 4.459)
+all,nuclear,fuel,4.6497,EUR/MWh_th,"DIW (2013), master CSV Uranium cost","added 2026-10-18 so the master value is tracked; the sector model reads uranium,fuel"
+all,uranium,fuel,4.6497,EUR/MWh_th,"DIW (2013), master CSV Uranium cost (cost:nuclear:fuel)","added 2026-10-18: the price ICEDD used to derive the cabinet VOM; EU uranium generator marginal cost (was technology-data 7.4536). Not patched by --write: keep equal to nuclear,fuel"

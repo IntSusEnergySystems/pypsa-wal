@@ -65,7 +65,7 @@ Rules:
 
 | Step | Where | Command |
 |---|---|---|
-| `prepare` (un-solved networks, needs internet) | **local** | `./cluster/nic5.sh prepare` (~50 min, 16 cores) |
+| `prepare` (un-solved networks, needs internet) | **NIC6** (since 18 Oct 2026, §3c), else local | `./cluster/nic5.sh prepare-remote` (one Slurm job; 132 jobs in 9 min, 600 in 11 min); local fallback `./cluster/nic5.sh prepare` (~50 min, 16 cores) |
 | `push` (rsync code + inputs to scratch) | local → NIC5 | `./cluster/nic5.sh push` |
 | `solve` (myopic chain, 4 horizons) | **NIC5 only** | `./cluster/nic5.sh solve` |
 | `pull` (solved `results/` back) | NIC5 → local | `./cluster/nic5.sh pull` |
@@ -75,6 +75,10 @@ Rules:
 
 **Every local step that is not `prepare`/`push` (post-processing, extraction, review,
 ad-hoc network reading) is heavy for this 15.9 GB machine: follow §7 (one at a time, capped).**
+
+**Since 18 Oct 2026 the heavy steps run on NIC6 by default (§3c)**: the preprocessing (`prepare-remote`) and the heavy half of the
+landing (postprocess, review scripts, ClimAct extraction, pypsa2html). This machine keeps the steps that need its credentials
+(S3, pypsa.squoilin.eu) or that are light (soft-link extraction, `build_common_parameters.py`, push, pull, comparison report).
 
 `./cluster/nic5.sh run` chains all of the above. NIC5 compute nodes have
 **no internet**, so `prepare` must succeed locally first; Snakemake itself
@@ -228,9 +232,75 @@ differs in solver path as well as in inputs; see the batch log's run record.
   to ~1e-6 and no generator, link or storage-unit capacity differs by more than 15 MW. A pair split across NIC5 and NIC6 can be compared.
 * After a `pull`, copy each cluster's `cluster/logs/orchestrate.log` under its own name (both clusters write the same file name locally).
 
+### 3c. Running (almost) everything on NIC6 (18 Oct 2026)
+
+**Why.** This machine has 15.9 GB of RAM, a 4-4.5 GB desktop baseline and a history of desktop-app crashes under heavy local steps (§7). On
+18 Oct the 2013 weather-year preprocessing peaked at **19.9 GB** on a NIC6 node: in the office's 10 GB cgroup it would have been killed.
+**NIC6 compute nodes have internet** (test job on `nic6-w012`, 18 Oct: `data.pypsa.org` and `zenodo.org` answer HTTP 200), its login node
+too, so every step that does not need an office credential can run there. (NIC5 compute nodes have none; its login node answered a `curl`
+on 18 Oct, but nothing should rely on it.)
+
+| step | where | how | measured (18 Oct batch) |
+|---|---|---|---|
+| `.vd` fetch from S3 | office | `aws s3 cp` (credentials) | 6 x 64 MB, 1 min |
+| soft-link extraction, `build_common_parameters.py` | office | as before (light) | 0.3 GB each |
+| push code + config + `.vd` | office -> cluster | `./cluster/nic5.sh push` (also sends the prepared trees when the prepare was local) | 5 min for both clusters |
+| cutouts | **cluster** | `curl` on the NIC6 login node into `data/cutout/archive/v1.0/` of the run directory; `push` never sends them | 6.6 GB in about 1 min (office: 5 min at 20 MB/s) |
+| **prepare** | **NIC6 compute node** | `REMOTE=nic6 [REMOTE_DIR=…] ./cluster/nic5.sh prepare-remote` (one Slurm job, `PREP_CPUS`=32 x 1 900 MB, Snakemake with local cores); `DRY_RUN=1` plans it on the login node | 2013 full pass **132 jobs in 8 min 46 s, MaxRSS 19.9 GB**; sweep **600 jobs (six new trees) in 11 min**. Office: 27 min for 370 jobs of ten existing trees |
+| solve | NIC6 (NIC5 for overflow) | `./cluster/nic5.sh solve` | unchanged |
+| **landing, heavy half** | **NIC6 compute node** | one Slurm job per scenario in a separate landing directory (`pypsa-wal-land`, a BeeGFS clone): touch + guard, postprocess (CSVs, plots, network-cost files), `ptx_report`, `review_run`, heat fidelity, ClimAct extraction, cost-segment plot, pypsa2html (cache 4). Driver of the 18 Oct batch: `batch_20261018_scripts/nic6_land_job.sh` (8 cores / 15.2 GB, `--dependency=singleton`) | extraction re-run on the archived 12 Oct `scen_nuc4gw`: **46 of 52 CSVs byte-identical, 6 within 2.6e-14 relative** (summation order), 1 min 53 s, 7.9 GB. 18 Oct batch: **nine landings of 4 min 52 s to 6 min 24 s, MaxRSS 8.0-9.1 GB** each, products complete every time (4/4, 3/3, 49 + 3 CSVs, 91 pages) |
+| landing, light half | office | pull the finished tree (`rsync -aK`), S3 upload, TIMES Sankeys + indicators + hub, banner, rsync to pypsa.squoilin.eu, comparison report | measured 18 Oct: hub 0.4 GB, rsync 0.7 GB, S3 0.2 GB; about 3 min per scenario; office RAM never below 10.4 GB available |
+
+**One-time NIC6 setup (done 18 Oct; repeat only if scratch is wiped):**
+
+```bash
+S=/scratch/ulg/thermlab/squoilin
+# ClimAct extractor: code (1.9 MB, no `analysis/`, no `results/`) and its env, built from the office lock, in scratch (CÉCI $HOME file quota)
+rsync -a --exclude analysis --exclude results ~/svn/climact-pypsa-eur_results_extraction-88d352b59aa4/ nic6:$S/climact-extraction/
+scp envs/datapypsa_explicit.txt nic6:$S/        # `conda list -n datapypsa --explicit` of the office env (pypsa 0.35.2, pandas 2.2.3, dask 2026.8.0)
+ssh nic6 "source ~/miniforge3/etc/profile.d/conda.sh && CONDA_PKGS_DIRS=$S/conda-pkgs conda create -y -p $S/envs/datapypsa --file $S/datapypsa_explicit.txt \
+          && conda config --append envs_dirs $S/envs && mkdir -p $S/climact-extraction/analysis $S/climact-extraction/results"
+# pypsa2html: an editable copy of the office working tree in the pinned env (its dependencies are already in the lock)
+rsync -a --exclude .git ../pypsa2html/ nic6:/scratch/users/s/q/squoilin/pypsa2html/
+ssh nic6 "source ~/miniforge3/etc/profile.d/conda.sh && conda activate pypsa-eur && pip install --no-deps --no-build-isolation -e /scratch/users/s/q/squoilin/pypsa2html"
+```
+
+`EXTRACTOR_DIR=$S/climact-extraction` and `NIC5_ALLOW_NO_SWAP=1` for `nic5.sh extract` on a node (the swap check protects the office, not a 15 GB-per-8-cores job). Re-copy
+pypsa2html after every change of the sibling repo (it is a copy, not a checkout).
+
+**Traps found on 18 Oct:**
+* **The per-user QOS (384 CPUs) is the binding resource, not the nodes.** Eight 40-core chains use 320; a 32-core prepare and the 2013 chain then wait on
+  `QOSMaxCpuPerUserLimit`. Size helper jobs to need (landing 8 cores / 15.2 GB). Lower-priority chains can be queued on NIC6 behind the main batch
+  (`scontrol update JobId=<id> Nice=10000` on their PENDING jobs; a user may raise the nice value of their own jobs).
+* **Solve a tree where it was prepared.** Six NIC6-prepared trees copied to a NIC5 clone made NIC5's Snakemake plan `retrieve_cutout` and the whole shared
+  weather chain (no cutout there, shared resources newer than the trees). Moving a tree across clusters needs the cutout (old mtime) and the producing
+  cluster's `.snakemake/metadata` too; simpler to solve on the cluster that prepared it.
+* **A cluster-side prepare needs the cutout with an OLD mtime.** Downloaded fresh, it is newer than every shared profile and Snakemake plans the whole weather
+  chain again: `touch -d "$(stat -c %y <office copy>)"` it (14 Aug for 2010). A self-contained 2013 run (`shared_resources.policy: false`) does not care.
+* **Two Snakemake instances cannot share a directory**: prepare, solve and landing of parallel groups each need their own BeeGFS clone (`rsync -a` with
+  anchored excludes `/results /tmp /.cache /cluster/logs /.snakemake/{locks,incomplete,slurm_logs}`; seconds on NIC6, minutes on the fuller NIC5 scratch).
+  Landing jobs share one landing directory and run one at a time (`--dependency=singleton`).
+* **A landing must never rebuild a solve.** The first landing test (the 17 Oct flat-cost tree, whose block and cost file had changed since its solve) re-prepared
+  and **re-solved** inside the landing job (cancelled). The landing job now touches the four networks and dry-runs them: anything planned aborts the landing.
+* **Pull everything a rule reads together with its product.** A check re-run on NIC6 after the landing (`ptx_report.csv`, an input of the report rule) arrived
+  newer than the report; the publish target then started pypsa2html locally and, killed by its cap, Snakemake deleted the report as the output of a failed job.
+  The publish step now dry-runs its target and touches a NIC6-built report instead of rebuilding it.
+* `sbatch --wrap` runs `/bin/sh`: `conda activate` fails there (bash-completion scripts). Submit a bash script. Inside a job, `export PYTHONPATH=.` after
+  `conda activate … && unset PYTHONPATH`, or the walloon scripts fail on `import scripts…`.
+* `snakemake -n` prints its job-stats table twice; take the first match (`awk '…{print $2; exit}'`). A `pgrep -f '<pattern>'` sent through `ssh` matches its own
+  remote command line: use `'[b]in/snakemake …'`.
+
+**What still has to stay here, and why:** the S3 credentials (`AWS_PROFILE=intervectoriel`: `.vd` fetch, raw-results and Explorer uploads) and the
+`rsa_labothap` key of pypsa.squoilin.eu. Copying them to the cluster would move all but the pull and the uploads off this machine; that is a decision for
+the account owner, not done.
+
+**Next batch, recommended order:** office: fetch `.vd`, soft-link extraction, `build_common_parameters.py --check`, `push` (code only, small) -> NIC6:
+`prepare-remote` in the run directory -> `solve` there (no transfer of prepared trees at all) -> NIC6 landing job per scenario -> office: pull, upload, publish.
+
 ## 4. Launch order (agent behaviour)
 
-1. **Launch the long pole first.** Start `./cluster/nic5.sh prepare`
+1. **Launch the long pole first.** Since 18 Oct 2026 that is `REMOTE=nic6 ./cluster/nic5.sh prepare-remote` after a `push` (§3c); the local
+   fallback is `./cluster/nic5.sh prepare`. Start `./cluster/nic5.sh prepare`
    detached immediately (`setsid nohup … &`, log in `cluster/logs/`); run
    all verification **in parallel**, never sequentially before it.
 2. Verify while `prepare` runs: branch clean + up-to-date, weather block

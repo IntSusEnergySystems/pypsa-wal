@@ -1,8 +1,8 @@
-# Extracted from scen_central_v1_3gw_no_ccs_ccgt_261009_0910.vd by scripts/walloon_scripts/extract_times_softlink_values.py.
+# Extracted from scen_central_v1_3gw_no_ccs_ccgt_261016_1710.vd by scripts/walloon_scripts/extract_times_softlink_values.py.
 # Rooftop share of TIMES PV capacity (VAR_Cap, plant PV only).
 year,share,rooftop_gw,utility_gw
-2030,0.673946,4.709478,2.278438
-2035,0.716623,7.429659,2.937938
-2040,0.670644,10.795401,5.301658
-2045,0.705427,12.696144,5.301658
-2050,0.720848,13.690357,5.301658
+2030,0.961754,5.029307,0.200000
+2035,0.724075,7.537258,2.872238
+2040,0.670873,10.785134,5.291136
+2045,0.705844,12.696393,5.291136
+2050,0.721057,13.677356,5.291136

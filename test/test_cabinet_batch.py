@@ -39,28 +39,31 @@ BATCH = [
     "scen_test_lowccs_ptx",
 ]
 # The .vd each batch scenario must read. A block left on an older export runs
-# without complaint and is a different scenario. 12 Oct 2026: the six 9 Oct
-# exports (v1_3gw = S1, v2_4gw = S2) are wired in; scen_realiste (30 Sep) and
-# scen_retardnucleaire (2 Oct) have no newer export, and scen_noco2cap and the
-# PtX test follow the S1 central's (PLACEHOLDER_OF below).
+# without complaint and is a different scenario. 18 Oct 2026: the six 16 Oct
+# exports (`*_261016_1710.vd`, v1_3gw = S1, v2_4gw = S2) are wired in; the
+# internal runs (scen_realiste, scen_retardnucleaire, scen_noco2cap, the PtX test)
+# have no export of their own and run as variations of the S1 central, on its
+# export (PLACEHOLDER_OF below; scen_realiste has its own side files, extracted
+# from the central export, because its rooftop file must drop 2030).
 # Update this table together with the blocks when new exports land.
 BATCH_VD = {
-    "scen_central": "scen_central_v1_3gw_261009_0910.vd",
-    "scen_biomethane_industrie": "scen_central_v1_3gw_biomethane_261009_0910.vd",
-    "scen_noccsccgt": "scen_central_v1_3gw_no_ccs_ccgt_261009_0910.vd",
-    "scen_nuc4gw": "scen_central_v2_4gw_261009_0910.vd",
-    "scen_nuc4gw_biomethane_industrie": "scen_central_v2_4gw_biomethane_261009_0910.vd",
-    "scen_nuc4gw_noccsccgt": "scen_central_v2_4gw_no_ccs_ccgt_261009_0910.vd",
-    "scen_realiste": "scen_sensibilite_realiste_260929_3009.vd",
-    "scen_retardnucleaire": "scen_sensibilite_retardnucleaire_261002_0210.vd",
-    "scen_noco2cap": "scen_central_v1_3gw_261009_0910.vd",
-    "scen_test_lowccs_ptx": "scen_central_v1_3gw_261009_0910.vd",
+    "scen_central": "scen_central_v1_3gw_261016_1710.vd",
+    "scen_biomethane_industrie": "scen_central_v1_3gw_biomethane_261016_1710.vd",
+    "scen_noccsccgt": "scen_central_v1_3gw_no_ccs_ccgt_261016_1710.vd",
+    "scen_nuc4gw": "scen_central_v2_4gw_261016_1710.vd",
+    "scen_nuc4gw_biomethane_industrie": "scen_central_v2_4gw_biomethane_261016_1710.vd",
+    "scen_nuc4gw_noccsccgt": "scen_central_v2_4gw_no_ccs_ccgt_261016_1710.vd",
+    "scen_realiste": "scen_central_v1_3gw_261016_1710.vd",
+    "scen_retardnucleaire": "scen_central_v1_3gw_261016_1710.vd",
+    "scen_noco2cap": "scen_central_v1_3gw_261016_1710.vd",
+    "scen_test_lowccs_ptx": "scen_central_v1_3gw_261016_1710.vd",
 }
 # Scenarios with no TIMES export of their own, reading their S1 counterpart's
 # .vd and side files. Remove an entry when its own export is wired in: the
 # side-file test then requires the scenario's own extracted files again.
 PLACEHOLDER_OF = {
     "scen_noco2cap": "scen_central",
+    "scen_retardnucleaire": "scen_central",
 }
 # S2 = S1 + Tihange 1: each 4 GW scenario and the 3 GW one it mirrors.
 S2_OF_S1 = {
@@ -166,7 +169,8 @@ def test_softlink_files_are_scenario_specific(scenario, scenarios):
         stem = Path(path).stem
         # Two groups share one .vd and therefore one pair of extracted files:
         # scen_central_2013 is scen_central on other weather, and all six
-        # nuclear sweep points run on ICEDD's `nofixnuc` export.
+        # nuclear sweep points run on the S1 central export (18 Oct 2026; on
+        # ICEDD's `nofixnuc` export until then).
         expected = scenario
         if scenario == "scen_central_2013":
             expected = "scen_central"
@@ -174,7 +178,7 @@ def test_softlink_files_are_scenario_specific(scenario, scenarios):
             # the one-change twin runs on the noccsccgt export
             expected = "scen_noccsccgt"
         elif scenario.startswith("scen_nuctip_"):
-            expected = "scen_nofixnuc"
+            expected = "scen_central"
         elif scenario == "scen_test_lowccs_ptx":
             # the central plus three levers, by design on the central's export
             expected = "scen_central"

@@ -237,13 +237,14 @@ EXPLORER_TYPE="${EXPLORER_TYPE-times-pypsa}"
 #    resources/<RUN_PREFIX>/ plus the shared resources/ root, so trees left from
 #    earlier studies are pure transit. Measured 2026-09-12: times-pypsa 2.7 GB,
 #    walloon-model 0.9 GB, the 2013 6h smoke test 0.9 GB.
+#    resources/walloon_2013 (weather year 2013) is built ON NIC6 since 2026-10-18
+#    (`prepare-remote`) and only pulled home for the landing: never pushed.
 #
 #  * TIMES .vd files that no active scenario names. -L turns 15 symlinks into
 #    1.1 GB of real files; the September batch needed 8 of them (605 MB). The
 #    include below names the exports of the batch in run.name — the October
-#    batch: `*_261002_0210.vd` (ICEDD's 2 Oct exports) and `*_261009_0910.vd` (the six of 9 Oct)
-#    and `*_260929_3009.vd`, of which only scen_realiste's is still read.
-#    Update it with the batch.
+#    batch: `*_261016_1710.vd` (ICEDD's six exports of 16 Oct, 18 Oct batch); every
+#    internal run and the nuclear sweep read the S1 central one. Update it with the batch.
 #
 # Both are trimmed by default. This matters because the workstation's uplink is
 # the slow leg of the whole pipeline. Clear the variable to push everything:
@@ -258,11 +259,10 @@ PUSH_EXCLUDES="${PUSH_EXCLUDES-\
 --exclude resources/times-pypsa \
 --exclude resources/walloon-model \
 --exclude resources/walloon_5y \
+--exclude resources/walloon_2013 \
 --exclude resources/walloon/scen_test_2013_6h \
 --exclude resources/walloon/scen_demande_haute \
---include data/walloon/*_261002_0210.vd \
---include data/walloon/*_261009_0910.vd \
---include data/walloon/scen_sensibilite_realiste_260929_3009.vd \
+--include data/walloon/*_261016_1710.vd \
 --exclude data/walloon/*.vd}"
 
 # --- local conda invocation ----------------------------------------------------

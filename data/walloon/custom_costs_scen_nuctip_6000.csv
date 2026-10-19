@@ -61,7 +61,7 @@ all,nuclear,investment,6000,EUR/kW_e,Mecatech Forum du nucleaire IEA,
 2045,biogas,fuel,25.28705,EUR/MWh_th,technology-data v0.14.0 biogas manure (JRC ENSPRESO MINBIOGAS1),Feedstock-only biogas cost: replaces the all-in 78.81 EUR/MWh technology-data 'biogas' fuel that counted the digester capex on 'biogas to gas' twice (docs/biogas.md S7). Values come from config/input_parameters_for_models.csv -- do not hand-edit.
 2050,biogas,fuel,25.333,EUR/MWh_th,technology-data v0.14.0 biogas manure (JRC ENSPRESO MINBIOGAS1),Feedstock-only biogas cost: replaces the all-in 78.81 EUR/MWh technology-data 'biogas' fuel that counted the digester capex on 'biogas to gas' twice (docs/biogas.md S7). Values come from config/input_parameters_for_models.csv -- do not hand-edit.
 all,nuclear retrofit,lifetime,10,years,,
-all,nuclear retrofit,investment,1800,EUR/kW_e,,
+all,nuclear retrofit,investment,1200,EUR/kW_e,,
 all,nuclear retrofit,FOM,1.27,%/year,"Lazard's levelized cost of energy analysis - version 16.0 (2023): https://www.lazard.com/media/typdgxmm/lazards-lcoeplus-april-2023.pdf , pg. 49 (Levelized Cost of Energy - Key Assumptions), accessed: 2023-12-14.",
 all,nuclear retrofit,efficiency,0.326,per unit,,
 all,OCGT,lifetime,25,years,,
@@ -73,7 +73,7 @@ all,solar-rooftop commercial,lifetime,25,years,,
 all,solar-rooftop residential,lifetime,25,years,,
 all,solar-utility,lifetime,25,years,,
 all,solar-utility single-axis tracking,lifetime,25,years,,
-all,nuclear,lifetime,60,years,,
+all,nuclear,lifetime,80,years,,
 all,battery inverter,lifetime,10,years,,
 2025,battery storage,lifetime,25,years,,
 2030,battery storage,lifetime,25,years,,
@@ -95,3 +95,7 @@ all,electricity distribution grid,investment,620,EUR/kW,"Calibration on CWaPE CD
 2040,HVAC overhead,investment,408,EUR/MW/km,"ACER Unit Investment Cost indicators (April 2026), docs/network-costs-review-20260928.md §6.5 TR2",New inter-node AC branches; DEA July 2025 kept as high sensitivity; managed by config/input_parameters_for_models.csv
 2045,HVAC overhead,investment,408,EUR/MW/km,"ACER Unit Investment Cost indicators (April 2026), docs/network-costs-review-20260928.md §6.5 TR2",New inter-node AC branches; DEA July 2025 kept as high sensitivity; managed by config/input_parameters_for_models.csv
 2050,HVAC overhead,investment,372,EUR/MW/km,"ACER Unit Investment Cost indicators (April 2026), docs/network-costs-review-20260928.md §6.5 TR2",New inter-node AC branches; DEA July 2025 kept as high sensitivity; managed by config/input_parameters_for_models.csv
+all,nuclear,FOM,1.9063,%/year,"Cabinet, mail du 16/10/2026",added 2026-10-18 (was technology-data 1.27)
+all,nuclear,VOM,3.168,EUR/MWh_e,"Cabinet, mail du 16/10/2026",VOM without fuel: the cabinet's 0.142 MEUR/MW/a included VOM and fuel (ICEDD). Added 2026-10-18 (was technology-data 4.459)
+all,nuclear,fuel,4.6497,EUR/MWh_th,"DIW (2013), master CSV Uranium cost","added 2026-10-18 so the master value is tracked; the sector model reads uranium,fuel"
+all,uranium,fuel,4.6497,EUR/MWh_th,"DIW (2013), master CSV Uranium cost (cost:nuclear:fuel)","added 2026-10-18: the price ICEDD used to derive the cabinet VOM; EU uranium generator marginal cost (was technology-data 7.4536). Not patched by --write: keep equal to nuclear,fuel"

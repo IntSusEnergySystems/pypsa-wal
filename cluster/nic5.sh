@@ -20,6 +20,7 @@
 #
 # or step by step:
 #   ./cluster/nic5.sh prepare     # LOCAL: build un-solved solve inputs
+#   ./cluster/nic5.sh prepare-remote  # NIC6: same targets, built on a compute node (one Slurm job)
 #   ./cluster/nic5.sh push        # rsync code + inputs to the cluster
 #   ./cluster/nic5.sh solve       # submit solve chain on Slurm
 #   ./cluster/nic5.sh status      # squeue + tail logs
@@ -238,6 +239,52 @@ cmd_prepare() {
         $dry_flag \
         -- $targets 2>&1 | tee "$log"
     msg "Local preparation complete${dry_flag:+ (dry run: nothing was built)}."
+}
+
+# prepare-remote (2026-10-18): build the same targets as `prepare` ON THE CLUSTER, inside
+# ONE Slurm job that runs Snakemake with local cores on a compute node (no per-rule
+# submission: NIC6 refuses any job above 1 900 MB per core, and the preprocessing rules
+# ask 1 core with up to 16 GB). Meant for NIC6, whose compute nodes have internet
+# (checked 18 Oct: data.pypsa.org and zenodo.org answer from nic6-w012), so even
+# retrieve_* rules and a missing cutout can run there; NIC5 compute nodes have none.
+# The office computer then does nothing heavy before the solve. Prerequisite: the
+# code, config and .vd are on the cluster (`push`, or a BeeGFS clone of a pushed
+# directory). Cutouts are never pushed: fetch them on the cluster first (see
+# run_from_office_computer.md §3c). PREP_CPUS (32) x 1 900 MB is the memory;
+# PREP_RUNTIME in minutes (180). DRY_RUN=1 plans on the login node and stops.
+# PREP_WAIT=1 blocks until the job ends (sbatch --wait).
+cmd_prepare_remote() {
+    local targets cpus mem smk_mem job wait_flag=""
+    targets=$(prepare_targets | tr '\n' ' ')
+    cpus="${PREP_CPUS:-32}"
+    mem="${PREP_MEM_MB:-$((cpus * 1900))}"
+    smk_mem=$((mem - 4000))
+    if [ "${DRY_RUN:-0}" = "1" ]; then
+        msg "Dry run of the prepare targets on $REMOTE:$REMOTE_DIR (login node, planning only)"
+        rssh "cd '$REMOTE_DIR' && $REMOTE_ENV && snakemake -n --configfile $CONFIGFILE --rerun-triggers mtime -- $targets" \
+            2>&1 | tee "$HERE/logs/prepare_remote_dryrun.log" | sed -n '/^Job stats/,/^total/p' | head -80
+        return
+    fi
+    [ "${PREP_WAIT:-0}" = "1" ] && wait_flag="--wait"
+    msg "Submitting the prepare as one Slurm job on $REMOTE ($cpus cores, $mem MB, ${PREP_RUNTIME:-180} min)"
+    msg "  config: $CONFIGFILE"
+    msg "  targets: $targets"
+    rssh "cd '$REMOTE_DIR' && mkdir -p cluster/logs && cat > cluster/logs/prepare_remote.sh" <<JOB
+#!/bin/bash
+cd '$REMOTE_DIR'
+$REMOTE_ENV
+echo "prepare-remote on \$(hostname), \$SLURM_CPUS_PER_TASK cores, started \$(date -Is)"
+snakemake --configfile $CONFIGFILE --cores \$SLURM_CPUS_PER_TASK --resources mem_mb=$smk_mem \\
+    --rerun-triggers mtime --rerun-incomplete --printshellcmds -- $targets
+rc=\$?
+echo "PREPARE_REMOTE_EXIT=\$rc \$(date -Is)"
+exit \$rc
+JOB
+    job=$(rssh "cd '$REMOTE_DIR' && sbatch --parsable $wait_flag --account=$SLURM_ACCOUNT --partition=$SOLVE_PARTITION \
+        --cpus-per-task=$cpus --mem=$mem --time=${PREP_RUNTIME:-180} --job-name=prepare_${RUN_NAME_FIRST} \
+        --output=cluster/logs/prepare_remote_%j.log cluster/logs/prepare_remote.sh")
+    msg "  Slurm job ${job:-?}: log $REMOTE_DIR/cluster/logs/prepare_remote_${job}.log (ends with PREPARE_REMOTE_EXIT=0)"
+    echo "prepare ${job:-unknown}" >> "$JOBFILE"
 }
 
 cmd_push() {
@@ -601,6 +648,7 @@ cmd_shell() { ssh $SSH_OPTS -t "$REMOTE" "cd '$REMOTE_DIR'; exec bash -l"; }
 case "${1:-}" in
     setup)       shift; cmd_setup "$@";;
     prepare)     shift; cmd_prepare "$@";;
+    prepare-remote) shift; cmd_prepare_remote "$@";;
     push)        shift; cmd_push "$@";;
     solve)       shift; cmd_solve "$@";;
     stop)        shift; cmd_stop "$@";;
