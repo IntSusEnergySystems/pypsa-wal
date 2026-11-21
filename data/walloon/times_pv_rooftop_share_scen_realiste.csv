@@ -1,12 +1,13 @@
-# Extracted from scen_central_v1_3gw_261016_1710.vd by scripts/walloon_scripts/extract_times_softlink_values.py.
+# Extracted from scen_sensibilite_3gw_realiste_261019_1910.vd by scripts/walloon_scripts/extract_times_softlink_values.py.
 # Rooftop share of TIMES PV capacity (VAR_Cap, plant PV only).
 year,share,rooftop_gw,utility_gw
-# 2030 row REMOVED on purpose (18 Oct 2026, as in every realiste file): this is
-# the S1 central export, whose plant-PV 2030 floor (5.02 GW rooftop) is above the
-# realiste 2030 BEWAL PV cap of 3 310 MW (agg_p_nom_minmax_scen_realiste.csv), an
-# infeasible 2030. With no 2030 row the floor is not added that horizon.
-# was: 2030,0.961719,5.024589,0.200000
-2035,0.696445,7.685883,3.350000
-2040,0.724723,11.122650,4.224805
-2045,0.740419,12.050703,4.224805
-2050,0.740419,12.050703,4.224805
+# 2030 row REMOVED on purpose (19 Oct 2026, as in every realiste file): neither PV
+# convention describes the realiste 2030 fleet (plant-PV share 0.43 vs 0.92 with the
+# demand-side PV, extractor warning); the PyPSA side keeps the realiste 2030 BEWAL PV
+# cap of 3 310 MW (agg_p_nom_minmax_scen_realiste.csv). With no 2030 row the floor is
+# not added that horizon.
+# was: 2030,0.430199,0.151000,0.200000
+2035,0.950540,7.912700,0.411723
+2040,0.837618,12.106506,2.346979
+2045,0.855448,13.889240,2.346979
+2050,0.855448,13.889240,2.346979

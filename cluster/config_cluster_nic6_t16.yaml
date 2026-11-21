@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+# NIC6 overlay with 16 Gurobi threads (NIC5's thread count) and otherwise PLAIN settings: same cores / memory as
+# cluster/config_cluster_nic6.yaml (40 cpus, 75 000 MB), no numerical escalation. A different thread count gives a
+# different barrier path; a plain re-solve with the same 32 threads repeats the same trace (17 Oct central 2040).
+# Used on 2026-10-20 for scen_realiste 2040 after its 32-thread barrier ended "Sub-optimal" at iteration 565
+# (docs/logs/2026-10-19_cabinet_batch_20261019_2010_1h.md D10). Select with CLUSTER_CONFIG=cluster/config_cluster_nic6_t16.yaml.
+solving:
+  mem_mb: 75000
+  cpus: 40
+  solver_options:
+    gurobi-default:
+      threads: 16
+      BarHomogeneous: 1

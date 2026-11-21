@@ -62,7 +62,7 @@ all,nuclear,investment,7500,EUR/kW_e,Mecatech Forum du nucleaire IEA,
 2050,biogas,fuel,25.333,EUR/MWh_th,technology-data v0.14.0 biogas manure (JRC ENSPRESO MINBIOGAS1),Feedstock-only biogas cost: replaces the all-in 78.81 EUR/MWh technology-data 'biogas' fuel that counted the digester capex on 'biogas to gas' twice (docs/biogas.md S7). Values come from config/input_parameters_for_models.csv -- do not hand-edit.
 all,nuclear retrofit,lifetime,10,years,,
 all,nuclear retrofit,investment,1200,EUR/kW_e,,
-all,nuclear retrofit,FOM,1.27,%/year,"Lazard's levelized cost of energy analysis - version 16.0 (2023): https://www.lazard.com/media/typdgxmm/lazards-lcoeplus-april-2023.pdf , pg. 49 (Levelized Cost of Energy - Key Assumptions), accessed: 2023-12-14.",
+all,nuclear retrofit,FOM,15.25,%/year,"Cabinet, mail du 16/10/2026: 183 EUR2025/kW_e/a (master CSV, ICEDD commit 940fd473)",2026-10-19: written as % of the 1 200 EUR/kW_e retrofit investment by build_common_parameters.py (183 / 1200 = 15.25 %/a; was Lazard 1.27 %/a). Also prices the S2 Tihange 1 restart (nuclear_restart cost_key).
 all,nuclear retrofit,efficiency,0.326,per unit,,
 all,OCGT,lifetime,25,years,,
 all,CCGT,lifetime,25,years,,
@@ -96,6 +96,6 @@ all,electricity distribution grid,investment,620,EUR/kW,"Calibration on CWaPE CD
 2045,HVAC overhead,investment,408,EUR/MW/km,"ACER Unit Investment Cost indicators (April 2026), docs/network-costs-review-20260928.md §6.5 TR2",New inter-node AC branches; DEA July 2025 kept as high sensitivity; managed by config/input_parameters_for_models.csv
 2050,HVAC overhead,investment,372,EUR/MW/km,"ACER Unit Investment Cost indicators (April 2026), docs/network-costs-review-20260928.md §6.5 TR2",New inter-node AC branches; DEA July 2025 kept as high sensitivity; managed by config/input_parameters_for_models.csv
 all,nuclear,FOM,1.9063,%/year,"Cabinet, mail du 16/10/2026",added 2026-10-18 (was technology-data 1.27)
-all,nuclear,VOM,3.168,EUR/MWh_e,"Cabinet, mail du 16/10/2026",VOM without fuel: the cabinet's 0.142 MEUR/MW/a included VOM and fuel (ICEDD). Added 2026-10-18 (was technology-data 4.459)
+all,nuclear,VOM,4.459,EUR/MWh_e,"Lazard's levelized cost of energy analysis - version 16.0 (2023), via technology-data v0.14.0 (master CSV cost:nuclear:VOM, ICEDD commit 940fd473)","restored 2026-10-19 (the 18 Oct batch used the cabinet-derived 3.168, VOM without fuel); value managed by build_common_parameters.py --write"
 all,nuclear,fuel,4.6497,EUR/MWh_th,"DIW (2013), master CSV Uranium cost","added 2026-10-18 so the master value is tracked; the sector model reads uranium,fuel"
 all,uranium,fuel,4.6497,EUR/MWh_th,"DIW (2013), master CSV Uranium cost (cost:nuclear:fuel)","added 2026-10-18: the price ICEDD used to derive the cabinet VOM; EU uranium generator marginal cost (was technology-data 7.4536). Not patched by --write: keep equal to nuclear,fuel"

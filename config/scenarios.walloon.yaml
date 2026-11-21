@@ -372,7 +372,7 @@ scen_central:
     # central data files (no key of this block changed): the TIMES CO2 route
     # closed in every horizon, and the ICEDD biogas cap on total Walloon
     # biogas from 2025. docs/logs/2026-10-06_scen_central_2010_1h_noroute_biogas.md.
-    times_file: data/walloon/scen_central_v1_3gw_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -407,7 +407,7 @@ scen_central:
 # docs/logs/2026-10-17_scen_central_flat_res_costs_2010_1h.md.
 scen_central_flat_res_costs:
   sector:
-    times_file: data/walloon/scen_central_v1_3gw_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -449,7 +449,7 @@ scen_central_6h:
   sector:
     # Same export as scen_central, so that its side files (extracted from it)
     # describe the demands this twin actually runs on.
-    times_file: data/walloon/scen_central_v1_3gw_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -527,7 +527,7 @@ scen_taxshift_plus:
 
 scen_biomethane_industrie:
   sector:
-    times_file: data/walloon/scen_central_v1_3gw_biomethane_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_biomethane_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -679,7 +679,7 @@ scen_realiste_nobnd30:
 # the PyPSA-side change. docs/logs/2026-10-18_cabinet_batch_20261017_2010_1h.md.
 scen_retardnucleaire:
   sector:
-    times_file: data/walloon/scen_central_v1_3gw_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -713,7 +713,7 @@ scen_central_2013:
   atlite:
     default_cutout: europe-2013-sarah3-era5
   sector:
-    times_file: data/walloon/scen_central_v1_3gw_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -742,7 +742,7 @@ scen_central_2013:
 # (the 11 Sep nofixnuc export is retired). docs/logs/2026-10-18_cabinet_batch_20261017_2010_1h.md.
 scen_nuctip_9500:
   sector:
-    times_file: data/walloon/scen_central_v1_3gw_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -771,7 +771,7 @@ scen_nuctip_9500:
 
 scen_nuctip_7500:
   sector:
-    times_file: data/walloon/scen_central_v1_3gw_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -800,7 +800,7 @@ scen_nuctip_7500:
 
 scen_nuctip_6500:
   sector:
-    times_file: data/walloon/scen_central_v1_3gw_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -829,7 +829,7 @@ scen_nuctip_6500:
 
 scen_nuctip_6000:
   sector:
-    times_file: data/walloon/scen_central_v1_3gw_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -858,7 +858,7 @@ scen_nuctip_6000:
 
 scen_nuctip_5500:
   sector:
-    times_file: data/walloon/scen_central_v1_3gw_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -887,7 +887,7 @@ scen_nuctip_5500:
 
 scen_nuctip_4500:
   sector:
-    times_file: data/walloon/scen_central_v1_3gw_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -952,7 +952,7 @@ scen_nuctip_4500:
 # Export of 2026-10-02 (…_261002_0210): same 2025 as the 2 Oct central, row for row.
 scen_noccsccgt:
   sector:
-    times_file: data/walloon/scen_central_v1_3gw_no_ccs_ccgt_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_no_ccs_ccgt_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -989,7 +989,7 @@ scen_noccsccgt:
 # alone" against the central: noccsccgt - central does that now.
 scen_noccsccgt_route:
   sector:
-    times_file: data/walloon/scen_central_v1_3gw_no_ccs_ccgt_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_no_ccs_ccgt_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -1016,6 +1016,88 @@ scen_noccsccgt_route:
       2040: 6.47
       2050: 10.0
 
+
+# No carbon capture on Walloon CHP plants (district heating), 19 Oct 2026 (S. Quoilin):
+# = scen_central (same export, same side files) with `urban central gas CHP CC`
+# and `urban central solid biomass CHP CC` capped at 0 MW in BEWAL at every
+# horizon (config/scenarios/scen_noccschp.csv -> custom_potentials_scen_noccschp.csv).
+# Capture on CCGT (`CCGT CC`), industry and every non-Walloon node stays, so it is
+# the CHP half of scen_noccsccgt on the central's TIMES export (no TIMES run of
+# its own: TIMES-WAL has no CHP capture in its solution). Feasibility, checked
+# before the run: the industrial capture floor counts industry links only, no agg
+# floor names a CHP CC carrier, and scen_noccsccgt (both CHP CC routes AND CCGT CC
+# at 0) solved 4/4 on 18 Oct. The 18 Oct central built CHP CC in 2050 only
+# (1.1 GW gas CHP CC), so 2025-2040 should reproduce the central.
+# docs/logs/2026-10-19_cabinet_batch_20261019_2010_1h.md.
+scen_noccschp:
+  sector:
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
+    rooftop_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_pv_rooftop_share_scen_central.csv
+    industry_cc_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_industrial_capture_scen_central.csv
+  electricity:
+    retrofit_nuclear_once: false
+    walloon_potentials: data/walloon/custom_potentials_scen_noccschp.csv
+  costs:
+    custom_cost_fn: data/walloon/custom_costs_scen_noccschp.csv
+  solving:
+    agg_p_nom_limits:
+      file: data/walloon/agg_p_nom_minmax_scen_noccschp.csv
+  self_sufficiency:
+    self_sufficiency_constraint: true
+    mode: absolute
+    nodes:
+    - BEWAL
+    limit_twh:
+      2030: 2.94
+      2040: 6.47
+      2050: 10.0
+
+
+# Carbon capture imposed on the Flémalle and Seraing CCGTs from 2040, 20 Oct 2026 (S. Quoilin):
+# = scen_central (same export, same side files) plus a fleet floor of 1 740 MW_el of `CCGT CC` in BEWAL in
+# 2040, 2045 and 2050 (config/scenarios/scen_ccsccgt.csv -> custom_potentials_scen_ccsccgt.csv, row
+# `BEWAL,CCGT CC,p_nom_min,…,MW_el`; BEWAL_potentials.apply_link_p_nom_min: all vintages count, the new-build
+# vintage covers the residual, so the 2040 build carries 2050). Flémalle (870 MW, 2025) and Seraing New
+# (870 MW, 2026) are the two units TIMES-WAL retrofits with CCS (E12/E13). PyPSA has no CCGT retrofit and does
+# not carry either unit as existing capacity (create_custom_powerplants keeps DateIn < 2025): the technology-
+# neutral `CCGT-all` floor of 1 740 MW_el stands for them, and the CCGT CC floor satisfies it, so "removing them
+# from the unabated fleet" needs no other change. Unabated CCGT stays allowed on top (economic choice).
+# docs/logs/2026-10-19_cabinet_batch_20261019_2010_1h.md D11.
+scen_ccsccgt:
+  sector:
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
+    rooftop_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_pv_rooftop_share_scen_central.csv
+    industry_cc_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_industrial_capture_scen_central.csv
+  electricity:
+    retrofit_nuclear_once: false
+    walloon_potentials: data/walloon/custom_potentials_scen_ccsccgt.csv
+  costs:
+    custom_cost_fn: data/walloon/custom_costs_scen_ccsccgt.csv
+  solving:
+    agg_p_nom_limits:
+      file: data/walloon/agg_p_nom_minmax_scen_ccsccgt.csv
+  self_sufficiency:
+    self_sufficiency_constraint: true
+    mode: absolute
+    nodes:
+    - BEWAL
+    limit_twh:
+      2030: 2.94
+      2040: 6.47
+      2050: 10.0
+
 # Realistic 2030 deployment (ICEDD's single "réaliste" export of 30 Sep; "non
 # publiable dans le rapport"). PyPSA side = the September realiste pair, which
 # ICEDD specified as PyPSA-identical: ICEDD's config/scen_realiste.csv 2030
@@ -1032,9 +1114,20 @@ scen_noccsccgt_route:
 # The 2025 EV-fleet skip of the 30 Sep export is gone: the central export's
 # 2025 car count carries the EV load. PyPSA-side overrides unchanged.
 # docs/logs/2026-10-18_cabinet_batch_20261017_2010_1h.md.
+# 2026-10-19: ICEDD exported it again (scen_sensibilite_3gw_realiste_261019_1910,
+# s3://intervectoriel/test/scenarios/times_20261019_scen_3gw_realiste/): it reads
+# its OWN export again, side files extracted from it (rooftop file without 2030,
+# as before). PyPSA-side overrides unchanged.
+# docs/logs/2026-10-19_cabinet_batch_20261019_2010_1h.md.
 scen_realiste:
   sector:
-    times_file: data/walloon/scen_central_v1_3gw_261016_1710.vd
+    times_file: data/walloon/scen_sensibilite_3gw_realiste_261019_1910.vd
+    # 2026-10-20: the 19 Oct realiste export repeats the 30 Sep one in 2025 (TIMES BEV
+    # fleet share 0.0026 vs road-electricity energy share 0.0050): its car count cannot
+    # carry its EV load and the 2025 LP was infeasible in presolve (NIC5 job 11350976,
+    # 19 Oct 22:38), as on 1 Oct. 2025 keeps the energy-ratio sizing (batch log
+    # 2026-09-30 §9; docs/logs/2026-10-19_cabinet_batch_20261019_2010_1h.md).
+    times_ev_fleet_skip_horizons: [2025]
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -1110,7 +1203,7 @@ scen_realiste:
 # is imported. On 5 Oct it captured 7.04 Mt in 2040: the cap will bind there.
 scen_test_lowccs_ptx:
   sector:
-    times_file: data/walloon/scen_central_v1_3gw_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -1161,7 +1254,7 @@ scen_test_lowccs_ptx:
 # nuclear rows + 962 MW from 2035; the noccsccgt rows for the CCS sensitivity),
 # and `nuclear_restart` below offers the restart.
 #
-# TIMES EXPORTS (12 Oct 2026): the six `*_261016_1710.vd` exports of
+# TIMES EXPORTS (12 Oct 2026): the six `*_261019_1910.vd` exports of
 # s3://intervectoriel/test/scenarios/times_20261009_* (v1_3gw = S1, v2_4gw = S2,
 # each with the biomethane and no-CCS-on-CCGT variants). Each block reads its own
 # export and its own side files (times_pv_rooftop_share_<s>.csv,
@@ -1170,7 +1263,7 @@ scen_test_lowccs_ptx:
 # batch log for the comparison with ICEDD's config/central_4GW.csv.
 scen_nuc4gw:
   sector:
-    times_file: data/walloon/scen_central_v2_4gw_261016_1710.vd
+    times_file: data/walloon/scen_central_v2_4gw_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -1201,7 +1294,7 @@ scen_nuc4gw:
 
 scen_nuc4gw_biomethane_industrie:
   sector:
-    times_file: data/walloon/scen_central_v2_4gw_biomethane_261016_1710.vd
+    times_file: data/walloon/scen_central_v2_4gw_biomethane_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -1232,7 +1325,7 @@ scen_nuc4gw_biomethane_industrie:
 
 scen_nuc4gw_noccsccgt:
   sector:
-    times_file: data/walloon/scen_central_v2_4gw_no_ccs_ccgt_261016_1710.vd
+    times_file: data/walloon/scen_central_v2_4gw_no_ccs_ccgt_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL
@@ -1277,7 +1370,7 @@ scen_nuc4gw_noccsccgt:
 # TIMES EXPORT: none of its own. It follows the S1 central export (v1_3gw, 16 Oct since 18 Oct) and its side files.
 scen_noco2cap:
   sector:
-    times_file: data/walloon/scen_central_v1_3gw_261016_1710.vd
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
     rooftop_floor:
       enable: true
       node: BEWAL

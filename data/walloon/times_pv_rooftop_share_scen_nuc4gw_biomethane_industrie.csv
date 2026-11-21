@@ -1,8 +1,8 @@
-# Extracted from scen_central_v2_4gw_biomethane_261016_1710.vd by scripts/walloon_scripts/extract_times_softlink_values.py.
+# Extracted from scen_central_v2_4gw_biomethane_261019_1910.vd by scripts/walloon_scripts/extract_times_softlink_values.py.
 # Rooftop share of TIMES PV capacity (VAR_Cap, plant PV only).
 year,share,rooftop_gw,utility_gw
-2030,0.961465,4.990079,0.200000
-2035,0.751347,7.647133,2.530765
-2040,0.802348,10.273405,2.530765
-2045,0.822157,11.699549,2.530765
-2050,0.822157,11.699549,2.530765
+2030,1.000000,4.996532,0.000000
+2035,0.963601,8.355512,0.315617
+2040,0.974175,11.905687,0.315617
+2045,0.976883,13.337167,0.315617
+2050,0.976883,13.337167,0.315617

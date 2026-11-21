@@ -35,28 +35,31 @@ BATCH = [
     "scen_nuc4gw_noccsccgt",
     "scen_realiste",
     "scen_retardnucleaire",
-    "scen_noco2cap",
+    "scen_noccschp",
+    "scen_ccsccgt",
     "scen_test_lowccs_ptx",
 ]
 # The .vd each batch scenario must read. A block left on an older export runs
-# without complaint and is a different scenario. 18 Oct 2026: the six 16 Oct
-# exports (`*_261016_1710.vd`, v1_3gw = S1, v2_4gw = S2) are wired in; the
-# internal runs (scen_realiste, scen_retardnucleaire, scen_noco2cap, the PtX test)
-# have no export of their own and run as variations of the S1 central, on its
-# export (PLACEHOLDER_OF below; scen_realiste has its own side files, extracted
-# from the central export, because its rooftop file must drop 2030).
+# without complaint and is a different scenario. 19 Oct 2026: ICEDD's seven 19 Oct
+# exports (`*_261019_1910.vd`, v1_3gw = S1, v2_4gw = S2, plus the realiste one) are
+# wired in; scen_realiste reads its own export again. The other internal runs
+# (scen_retardnucleaire, scen_noccschp, the PtX test) have no export of their own
+# and run as variations of the S1 central, on its export (PLACEHOLDER_OF below).
+# scen_noco2cap is out of the 19 Oct batch (its block stays on the central export).
 # Update this table together with the blocks when new exports land.
 BATCH_VD = {
-    "scen_central": "scen_central_v1_3gw_261016_1710.vd",
-    "scen_biomethane_industrie": "scen_central_v1_3gw_biomethane_261016_1710.vd",
-    "scen_noccsccgt": "scen_central_v1_3gw_no_ccs_ccgt_261016_1710.vd",
-    "scen_nuc4gw": "scen_central_v2_4gw_261016_1710.vd",
-    "scen_nuc4gw_biomethane_industrie": "scen_central_v2_4gw_biomethane_261016_1710.vd",
-    "scen_nuc4gw_noccsccgt": "scen_central_v2_4gw_no_ccs_ccgt_261016_1710.vd",
-    "scen_realiste": "scen_central_v1_3gw_261016_1710.vd",
-    "scen_retardnucleaire": "scen_central_v1_3gw_261016_1710.vd",
-    "scen_noco2cap": "scen_central_v1_3gw_261016_1710.vd",
-    "scen_test_lowccs_ptx": "scen_central_v1_3gw_261016_1710.vd",
+    "scen_central": "scen_central_v1_3gw_261019_1910.vd",
+    "scen_biomethane_industrie": "scen_central_v1_3gw_biomethane_261019_1910.vd",
+    "scen_noccsccgt": "scen_central_v1_3gw_no_ccs_ccgt_261019_1910.vd",
+    "scen_nuc4gw": "scen_central_v2_4gw_261019_1910.vd",
+    "scen_nuc4gw_biomethane_industrie": "scen_central_v2_4gw_biomethane_261019_1910.vd",
+    "scen_nuc4gw_noccsccgt": "scen_central_v2_4gw_no_ccs_ccgt_261019_1910.vd",
+    "scen_realiste": "scen_sensibilite_3gw_realiste_261019_1910.vd",
+    "scen_retardnucleaire": "scen_central_v1_3gw_261019_1910.vd",
+    "scen_noco2cap": "scen_central_v1_3gw_261019_1910.vd",
+    "scen_noccschp": "scen_central_v1_3gw_261019_1910.vd",
+    "scen_ccsccgt": "scen_central_v1_3gw_261019_1910.vd",
+    "scen_test_lowccs_ptx": "scen_central_v1_3gw_261019_1910.vd",
 }
 # Scenarios with no TIMES export of their own, reading their S1 counterpart's
 # .vd and side files. Remove an entry when its own export is wired in: the
@@ -64,6 +67,10 @@ BATCH_VD = {
 PLACEHOLDER_OF = {
     "scen_noco2cap": "scen_central",
     "scen_retardnucleaire": "scen_central",
+    # the central with CHP capture banned (19 Oct 2026), by design on its export
+    "scen_noccschp": "scen_central",
+    # the central with capture imposed on Flémalle + Seraing New (20 Oct 2026)
+    "scen_ccsccgt": "scen_central",
 }
 # S2 = S1 + Tihange 1: each 4 GW scenario and the 3 GW one it mirrors.
 S2_OF_S1 = {
@@ -608,3 +615,39 @@ def test_noco2cap_lifts_the_belgian_caps_only(scenarios):
     # nothing else moves against the central
     rest = {k: v for k, v in block.items() if k != "budget_national"}
     assert rest == scenarios["scen_central"]
+
+
+def test_noccschp_bans_chp_capture_only():
+    """scen_noccschp = the central with both CHP capture routes at 0 MW in BEWAL.
+
+    CCGT CC stays open (that is scen_noccsccgt), and nothing else of the central's
+    potentials moves.
+    """
+    central = pd.read_csv(WAL / "custom_potentials.csv", comment="#")
+    chp = pd.read_csv(WAL / "custom_potentials_scen_noccschp.csv", comment="#")
+    cols = list(central.columns[:6])
+    merged = central.merge(chp, on=cols[:3] + [cols[5]], suffixes=("", "_s"))
+    assert len(merged) == len(central) == len(chp)
+    changed = merged[merged[cols[3]].astype(str) != merged[f"{cols[3]}_s"].astype(str)]
+    banned = {"urban central gas CHP CC", "urban central solid biomass CHP CC"}
+    assert set(changed[cols[1]]) == banned
+    assert (changed[cols[0]] == "BEWAL").all()
+    assert (changed[f"{cols[3]}_s"].astype(float) == 0).all()
+    ccgt = chp[(chp[cols[0]] == "BEWAL") & (chp[cols[1]] == "CCGT CC") & (chp[cols[2]] == "p_nom_max")]
+    assert (ccgt[cols[3]].astype(str) == "inf").all()
+
+
+def test_ccsccgt_imposes_capture_on_flemalle_and_seraing():
+    """scen_ccsccgt = the central plus a 1 740 MW_el CCGT CC fleet floor in BEWAL from 2040, nothing else."""
+    central = pd.read_csv(WAL / "custom_potentials.csv", comment="#")
+    ccs = pd.read_csv(WAL / "custom_potentials_scen_ccsccgt.csv", comment="#")
+    cols = list(central.columns[:6])
+    merged = central.merge(ccs, on=cols[:3] + [cols[5]], suffixes=("", "_s"))
+    assert len(merged) == len(central) == len(ccs)
+    changed = merged[merged[cols[3]].astype(str) != merged[f"{cols[3]}_s"].astype(str)]
+    assert set(zip(changed[cols[0]], changed[cols[1]], changed[cols[2]])) == {("BEWAL", "CCGT CC", "p_nom_min")}
+    assert sorted(changed[cols[5]].astype(int)) == [2040, 2045, 2050]
+    assert (changed[f"{cols[3]}_s"].astype(float) == 1740).all()
+    # `el` in the unit makes BEWAL_potentials read the floor as electrical capacity
+    floor = ccs[(ccs[cols[0]] == "BEWAL") & (ccs[cols[1]] == "CCGT CC") & (ccs[cols[2]] == "p_nom_min")]
+    assert (floor[cols[4]] == "MW_el").all() and len(floor) == 6

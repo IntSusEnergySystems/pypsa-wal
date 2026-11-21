@@ -1,7 +1,7 @@
-# Extracted from scen_central_v2_4gw_no_ccs_ccgt_261016_1710.vd by scripts/walloon_scripts/extract_times_softlink_values.py.
+# Extracted from scen_central_v2_4gw_no_ccs_ccgt_261019_1910.vd by scripts/walloon_scripts/extract_times_softlink_values.py.
 # TIMES STORAGEMININD VAR_FOut of CO2STOCK, kt/a.
 year,kt
-2035,2849.573324
-2040,5145.914932
-2045,5331.436701
-2050,4881.259288
+2035,2344.745624
+2040,5160.424119
+2045,5331.446494
+2050,4700.761140

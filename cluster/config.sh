@@ -243,8 +243,14 @@ EXPLORER_TYPE="${EXPLORER_TYPE-times-pypsa}"
 #  * TIMES .vd files that no active scenario names. -L turns 15 symlinks into
 #    1.1 GB of real files; the September batch needed 8 of them (605 MB). The
 #    include below names the exports of the batch in run.name — the October
-#    batch: `*_261016_1710.vd` (ICEDD's six exports of 16 Oct, 18 Oct batch); every
-#    internal run and the nuclear sweep read the S1 central one. Update it with the batch.
+#    batch: `*_261019_1910.vd` (ICEDD's seven exports of 19 Oct: the six cabinet
+#    ones and the realiste one); the other internal runs read the S1 central one.
+#    Update it with the batch.
+#    Since 19 Oct 2026 the prepare runs ON THE CLUSTER (`prepare-remote`): trees
+#    that are not in the batch are not pushed either (the nuclear sweep, the
+#    17 Oct internal runs, noco2cap), and NEVER push to a directory after its
+#    prepare-remote without `--exclude resources`: rsync would put the office's
+#    older trees back over the ones built there.
 #
 # Both are trimmed by default. This matters because the workstation's uplink is
 # the slow leg of the whole pipeline. Clear the variable to push everything:
@@ -262,7 +268,12 @@ PUSH_EXCLUDES="${PUSH_EXCLUDES-\
 --exclude resources/walloon_2013 \
 --exclude resources/walloon/scen_test_2013_6h \
 --exclude resources/walloon/scen_demande_haute \
---include data/walloon/*_261016_1710.vd \
+--exclude resources/walloon/scen_nuctip_* \
+--exclude resources/walloon/scen_central_flat_res_costs \
+--exclude resources/walloon/scen_central_pv65 \
+--exclude resources/walloon/scen_noccsccgt_route \
+--exclude resources/walloon/scen_noco2cap \
+--include data/walloon/*_261019_1910.vd \
 --exclude data/walloon/*.vd}"
 
 # --- local conda invocation ----------------------------------------------------

@@ -1,7 +1,7 @@
-# Extracted from scen_central_v2_4gw_biomethane_261016_1710.vd by scripts/walloon_scripts/extract_times_softlink_values.py.
+# Extracted from scen_central_v2_4gw_biomethane_261019_1910.vd by scripts/walloon_scripts/extract_times_softlink_values.py.
 # TIMES STORAGEMININD VAR_FOut of CO2STOCK, kt/a.
 year,kt
-2035,2362.605928
-2040,4304.296195
-2045,5239.419758
-2050,4570.823358
+2035,2344.745624
+2040,4505.154875
+2045,5239.465088
+2050,4525.916583

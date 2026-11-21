@@ -17,14 +17,14 @@ planning_horizon,technology,parameter,value,unit,source,further_description
 2040,gas,fuel,31.7816,EUR/MWh_th,recommended parameters for reporting GHG projections in 2025” publie par la Direction generale de l'action pour le climat departement Strategie analyse et planification (CLIMA.A),
 2045,gas,fuel,31.7816,EUR/MWh_th,recommended parameters for reporting GHG projections in 2025” publie par la Direction generale de l'action pour le climat departement Strategie analyse et planification (CLIMA.A),
 2050,gas,fuel,26.4847,EUR/MWh_th,recommended parameters for reporting GHG projections in 2025” publie par la Direction generale de l'action pour le climat departement Strategie analyse et planification (CLIMA.A),
-all,nuclear,investment,9500,EUR/kW_e,Mecatech Forum du nucleaire IEA,
+all,nuclear,investment,9600,EUR/kW_e,Mecatech Forum du nucleaire IEA,
 all,nuclear retrofit,lifetime,10,years,,
-all,nuclear retrofit,investment,1800,EUR/kW_e,,
-all,nuclear retrofit,FOM,1.27,%/year,"Lazard's levelized cost of energy analysis - version 16.0 (2023): https://www.lazard.com/media/typdgxmm/lazards-lcoeplus-april-2023.pdf , pg. 49 (Levelized Cost of Energy - Key Assumptions), accessed: 2023-12-14.",
+all,nuclear retrofit,investment,1200,EUR/kW_e,,
+all,nuclear retrofit,FOM,15.25,%/year,"Cabinet, mail du 16/10/2026: 183 EUR2025/kW_e/a (master CSV, ICEDD commit 940fd473)",2026-10-19: written as % of the 1 200 EUR/kW_e retrofit investment by build_common_parameters.py (183 / 1200 = 15.25 %/a; was Lazard 1.27 %/a). Also prices the S2 Tihange 1 restart (nuclear_restart cost_key).
 all,nuclear retrofit,efficiency,0.326,per unit,,
 all,OCGT,lifetime,25,years,,
 all,CCGT,lifetime,25,years,,
-all,nuclear,lifetime,60,years,,
+all,nuclear,lifetime,80,years,,
 all,battery inverter,lifetime,10,years,,
 2025,battery storage,lifetime,25,years,,
 2030,battery storage,lifetime,25,years,,
@@ -44,6 +44,10 @@ all,electricity distribution grid,investment,620,EUR/kW,"Calibration on CWaPE CD
 2040,HVAC overhead,investment,408,EUR/MW/km,"ACER Unit Investment Cost indicators (April 2026), docs/network-costs-review-20260928.md §6.5 TR2",New inter-node AC branches; DEA July 2025 kept as high sensitivity; managed by config/input_parameters_for_models.csv
 2045,HVAC overhead,investment,408,EUR/MW/km,"ACER Unit Investment Cost indicators (April 2026), docs/network-costs-review-20260928.md §6.5 TR2",New inter-node AC branches; DEA July 2025 kept as high sensitivity; managed by config/input_parameters_for_models.csv
 2050,HVAC overhead,investment,372,EUR/MW/km,"ACER Unit Investment Cost indicators (April 2026), docs/network-costs-review-20260928.md §6.5 TR2",New inter-node AC branches; DEA July 2025 kept as high sensitivity; managed by config/input_parameters_for_models.csv
+all,nuclear,FOM,1.9063,%/year,"Cabinet, mail du 16/10/2026",added 2026-10-18 (was technology-data 1.27)
+all,nuclear,VOM,4.459,EUR/MWh_e,"Lazard's levelized cost of energy analysis - version 16.0 (2023), via technology-data v0.14.0 (master CSV cost:nuclear:VOM, ICEDD commit 940fd473)","restored 2026-10-19 (the 18 Oct batch used the cabinet-derived 3.168, VOM without fuel); value managed by build_common_parameters.py --write"
+all,nuclear,fuel,4.6497,EUR/MWh_th,"DIW (2013), master CSV Uranium cost","added 2026-10-18 so the master value is tracked; the sector model reads uranium,fuel"
+all,uranium,fuel,4.6497,EUR/MWh_th,"DIW (2013), master CSV Uranium cost (cost:nuclear:fuel)","added 2026-10-18: the price ICEDD used to derive the cabinet VOM; EU uranium generator marginal cost (was technology-data 7.4536). Not patched by --write: keep equal to nuclear,fuel"
 all,onwind,investment,1450,EUR/kW_e,"Held flat at the 2025 value (scripts/walloon_scripts/build_flat_res_costs.py): renewable cost sensitivity, no learning after 2025",
 all,onwind,FOM,1.2347,%/year,"Held flat at the 2025 value (scripts/walloon_scripts/build_flat_res_costs.py): renewable cost sensitivity, no learning after 2025",
 all,onwind,VOM,1.9035,EUR/MWh,"Held flat at the 2025 value (scripts/walloon_scripts/build_flat_res_costs.py): renewable cost sensitivity, no learning after 2025",
@@ -135,7 +139,3 @@ all,biogas plus hydrogen,investment,1111.8905,EUR/kW_CH4,"Held flat at the 2025 
 all,biogas plus hydrogen,FOM,4.0,%/year,"Held flat at the 2025 value (scripts/walloon_scripts/build_flat_res_costs.py): renewable cost sensitivity, no learning after 2025",
 all,biogas plus hydrogen,VOM,5.2947,EUR/MWh_CH4,"Held flat at the 2025 value (scripts/walloon_scripts/build_flat_res_costs.py): renewable cost sensitivity, no learning after 2025",
 all,biogas plus hydrogen,lifetime,25.0,years,"Held flat at the 2025 value (scripts/walloon_scripts/build_flat_res_costs.py): renewable cost sensitivity, no learning after 2025",
-all,nuclear,FOM,1.9063,%/year,"Cabinet, mail du 16/10/2026",added 2026-10-18 (was technology-data 1.27)
-all,nuclear,VOM,3.168,EUR/MWh_e,"Cabinet, mail du 16/10/2026",VOM without fuel: the cabinet's 0.142 MEUR/MW/a included VOM and fuel (ICEDD). Added 2026-10-18 (was technology-data 4.459)
-all,nuclear,fuel,4.6497,EUR/MWh_th,"DIW (2013), master CSV Uranium cost","added 2026-10-18 so the master value is tracked; the sector model reads uranium,fuel"
-all,uranium,fuel,4.6497,EUR/MWh_th,"DIW (2013), master CSV Uranium cost (cost:nuclear:fuel)","added 2026-10-18: the price ICEDD used to derive the cabinet VOM; EU uranium generator marginal cost (was technology-data 7.4536). Not patched by --write: keep equal to nuclear,fuel"
