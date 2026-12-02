@@ -1,0 +1,688 @@
+<style>
+/* Layout: one column of three numbered sections (TIMES, PyPSA, proposal) and notes; a user switch at the top drives every card. */
+.bs { display: grid; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.bs h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+.bs h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+.bs h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0; }
+.bs p { margin: 0; max-width: 75ch; line-height: 1.5; }
+.bs .bs-n { font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+.bs-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.bs-head { display: grid; gap: var(--cds-gap-sm); }
+.bs-take { font-size: var(--cds-font-size-body); }
+.bs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-md); }
+.bs-seg { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; }
+.bs-seg button { font: inherit; font-size: var(--cds-font-size-body); padding: var(--cds-pad-xs) var(--cds-pad-md); background: transparent; color: var(--color-fg-muted); border: 0; cursor: pointer; }
+.bs-seg button + button { border-left: 1px solid var(--color-border-line); }
+.bs-seg button[aria-pressed="true"] { background: var(--color-panel); color: var(--color-fg); box-shadow: inset 0 -2px 0 var(--color-fg); }
+.bs-seg button:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
+.bs-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs) var(--cds-gap-md); }
+.bs-chip { display: inline-flex; align-items: center; gap: var(--cds-gap-xs); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.bs-sw { width: .8rem; height: .8rem; border-radius: 2px; display: inline-block; flex: none; vertical-align: -1px; margin-right: var(--cds-gap-xs); }
+.bs-section { display: grid; gap: var(--cds-gap-md); min-width: 0; }
+.bs-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: grid; gap: var(--cds-gap-md); min-width: 0; position: relative; }
+.bs-grid { display: grid; gap: var(--cds-gap-md); grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+.bs-chart { position: relative; min-height: 300px; }
+.bs-tablewrap { overflow-x: auto; min-width: 0; }
+.bs table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.bs th, .bs td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+.bs th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+.bs th:first-child, .bs td:first-child { text-align: left; white-space: normal; min-width: 12rem; }
+.bs table.bs-text td, .bs table.bs-text th { text-align: left; white-space: normal; vertical-align: top; }
+.bs table.bs-text td:first-child { font-weight: var(--cds-font-weight-medium); }
+.bs tr.bs-total td { font-weight: var(--cds-font-weight-medium); border-top: 1px solid var(--color-fg-muted); }
+.bs tr.bs-sub td { color: var(--color-fg-muted); }
+.bs tr.bs-info td { color: var(--color-fg-muted); font-style: italic; }
+.bs td[data-note] { cursor: help; }
+.bs td:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
+.st-estimated { font-style: italic; background-image: repeating-linear-gradient(135deg, var(--color-border-line) 0 1px, transparent 1px 5px); }
+.st-assumption { text-decoration: underline dotted var(--color-fg-muted); text-underline-offset: 3px; }
+.st-interpolated { color: var(--color-fg-muted); font-style: italic; }
+.st-observed { box-shadow: inset 0 -2px 0 var(--color-ok); }
+.st-gap, .st-none { color: var(--color-fg-muted); }
+.bs-st { display: inline-block; padding: 0 6px; border-radius: 3px; border: 1px solid var(--color-border-line); color: var(--color-fg); font-size: var(--cds-font-size-caption); }
+.bs-tip { position: absolute; z-index: 2; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); border-radius: var(--cds-radius); box-shadow: var(--cds-shadow-popover); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); max-width: 22rem; display: grid; gap: 2px; }
+.bs-tip[hidden] { display: none; }
+.bs-tip-h { color: var(--cds-text-secondary); }
+.bs-tip-r { display: flex; align-items: center; gap: var(--cds-gap-xs); }
+.bs-tip-r .bs-tip-v { margin-left: auto; padding-left: var(--cds-gap-md); font-variant-numeric: tabular-nums; }
+.bs-fail { display: flex; align-items: center; justify-content: center; gap: var(--cds-gap-xs); min-height: inherit; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.bs-fail::before { content: ""; width: .375rem; height: .375rem; border-radius: 50%; background: var(--color-bad); }
+.bs ol, .bs ul { margin: 0; padding-left: 1.2rem; display: grid; gap: var(--cds-gap-xs); max-width: 75ch; line-height: 1.5; }
+[data-dash-source-state=empty] { color: transparent; }
+[data-dash-source-state=refreshing] { opacity: .5; transition: opacity var(--cds-dur-slow); }
+</style>
+
+<div class="bs">
+  <header class="bs-head" id="top">
+    <h1>Walloon electricity bill stack</h1>
+    <p class="bs-take" id="takeaway"><span class="tk-cat">Average user</span>: the proposal gives
+      <span class="bs-n" data-source="stack" data-tk="Proposal|2030">—</span> €/MWh in 2030 and <span class="bs-n" data-source="stack" data-tk="Proposal|2050">—</span> in 2050.
+      TIMES gives <span class="bs-n" data-source="stack" data-tk="TIMES|2030">—</span> and <span class="bs-n" data-source="stack" data-tk="TIMES|2050">—</span>,
+      PyPSA as solved <span class="bs-n" data-source="stack" data-tk="PyPSA|2030">—</span> and <span class="bs-n" data-source="stack" data-tk="PyPSA|2050">—</span>.</p>
+    <p class="bs-muted">@@RUN_LABEL@@ €2025 per MWh consumed, averaged over the year with each user's consumption as weights. Both users are the average over all Walloon consumers: households, services, industry and agriculture.</p>
+    <div class="bs-bar">
+      <div class="bs-seg" role="group" aria-label="Average user">
+        <button type="button" id="cat-all" data-cat="all" aria-pressed="true">All uses</button>
+        <button type="button" id="cat-std" data-cat="std" aria-pressed="false">Without EV and heating</button>
+      </div>
+      <span class="bs-muted">Without EV and heating leaves out heat pumps, resistive heating and EV charging.</span>
+    </div>
+    <div class="bs-legend" id="legend-status" aria-label="How sure each value is">
+      <span class="bs-chip"><span class="bs-st">value</span> Model output or exact arithmetic on it</span>
+      <span class="bs-chip"><span class="bs-st st-estimated">value</span> Estimated: depends on a method choice</span>
+      <span class="bs-chip"><span class="bs-st st-assumption">value</span> Assumption: held at its 2024 level</span>
+      <span class="bs-chip"><span class="bs-st st-interpolated">value</span> Interpolated: no PyPSA run that year (marked *)</span>
+      <span class="bs-chip"><span class="bs-st st-observed">value</span> Observed market data</span>
+    </div>
+    <div class="bs-legend" id="legend-groups" aria-label="Components"></div>
+    <p class="bs-muted">In the charts, hatched segments are estimated and faded bars are interpolated. Hover over or focus on a table value to see where it comes from.</p>
+  </header>
+
+  <section class="bs-section" id="times">
+    <h2>1. TIMES: how its price is built</h2>
+    <p class="bs-muted">TIMES's HV price (ELCHIG) on the user's timeslice profile, with the ETS cost of the gas plant setting it split out, then TIMES's losses up to the connection point, then ICEDD's CWaPE 2024 tariffs, surcharges and VAT by tariff class. This is how ICEDD's workbook rebuilds TIMES's bills.</p>
+    <div class="bs-card" id="card-times">
+      <div class="bs-chart dash-skeleton" id="chart-times" data-source="stack"></div>
+      <div class="bs-tablewrap"><table id="table-times"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="bs-section" id="pypsa">
+    <h2>2. PyPSA: how its price is built</h2>
+    <p class="bs-muted">PyPSA's Belgian zonal HV price on the user's hourly profile, with the import-cap dual taken out, split into its CO₂ parts. Then PyPSA's distribution cost, and the other tariffs and taxes as in section 1. PyPSA's distribution cost already pays for grid losses. There is no PyPSA run for 2035 or 2045.</p>
+    <div class="bs-card" id="card-pypsa">
+      <div class="bs-chart dash-skeleton" id="chart-pypsa" data-source="stack"></div>
+      <div class="bs-tablewrap"><table id="table-pypsa"><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div class="bs-card" id="card-coverage">
+      <h3>How sure the CO₂ split is</h3>
+      <p class="bs-muted">The split is rebuilt hour by hour from the relations the solved network satisfies. Where those relations do not give back the solved prices, the hour takes the mean CO₂ part of the rebuilt hours in the same price decile. Scaling the rebuilt hours' CO₂ share to the year instead gives the last row.</p>
+      <div class="bs-tablewrap"><table id="table-coverage"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="bs-section" id="proposal">
+    <h2>3. Proposal: combining the components</h2>
+    <p>Take each component from the source that models it best, and count each cost once. PyPSA gives the energy without CO₂, because its hours see the integration costs that TIMES's timeslices average away. TIMES gives the CO₂ cost, so that CO₂ follows the scenario's policy. PyPSA also gives distribution, because its grid follows the electrification. ICEDD's workbook gives the policy components. 2025 is anchored on observed prices.</p>
+    <div class="bs-card" id="card-recipe">
+      <h3>Where each component comes from</h3>
+      <div class="bs-tablewrap">
+        <table class="bs-text" id="table-recipe">
+          <thead><tr><th>Component</th><th>Taken from</th><th>How sure</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>Energy, 2025</td><td>Observed Belgian day-ahead average, times PyPSA's profile factor for the user</td><td><span class="bs-st st-observed">observed</span></td><td>Both models miss the observed 2025 price, in opposite directions. Neither should set the first year.</td></tr>
+            <tr><td>Energy without CO₂, 2030 to 2050</td><td>PyPSA's hourly price without its CO₂ parts: the EU cap, the national caps and the CO₂ storage limit</td><td><span class="bs-st st-estimated">estimated</span></td><td>Keeps the hourly integration effects. The CO₂ parts come out with the decomposition of section 2.</td></tr>
+            <tr><td>CO₂, 2030 to 2050</td><td>TIMES's CO₂ cost behind its price for the same user: the ETS cost of the gas plant setting it, and the storage of the CO₂ a CCS plant captures</td><td><span class="bs-st st-estimated">estimated</span></td><td>CO₂ stays bound to the TIMES scenario. A lower bound: timeslices that no gas plant sets count as zero.</td></tr>
+            <tr><td>Grid losses</td><td>Inside the distribution cost</td><td><span class="bs-st">model</span></td><td>TIMES counts them twice: in its energy at the connection point and in the CWaPE tariff.</td></tr>
+            <tr><td>Distribution</td><td>PyPSA's distribution cost model. All uses: total cost over total consumption. Without EV and heating: the rest after heat pumps and EV charging pay what they cause.</td><td><span class="bs-st">model</span> / <span class="bs-st st-estimated">estimated</span></td><td>Follows grid reinforcement and the growth in consumption. TIMES holds the 2024 tariff per MWh constant as consumption grows.</td></tr>
+            <tr><td>Transmission</td><td>CWaPE 2024 tariffs by class, held constant</td><td><span class="bs-st st-assumption">assumption</span></td><td>No model output yet. Elia's investment plan will raise it.</td></tr>
+            <tr><td>Green certificates, surcharges, other taxes</td><td>ICEDD's workbook (CWaPE 2024), held constant</td><td><span class="bs-st st-assumption">assumption</span></td><td>Policy choices, not modelled.</td></tr>
+            <tr><td>Supplier margin, balancing, CRM levy</td><td>To add from CWaPE's price observatory</td><td><span class="bs-st st-gap">missing</span></td><td>In neither model, and part of every bill.</td></tr>
+            <tr><td>VAT</td><td>Recomputed: the residential share pays VAT on energy and distribution</td><td><span class="bs-st">derived</span></td><td>VAT follows its base.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="bs-card" id="card-proposal">
+      <h3>The proposed bill</h3>
+      <div class="bs-chart dash-skeleton" id="chart-proposal" data-source="stack"></div>
+      <div class="bs-tablewrap"><table id="table-proposal"><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div class="bs-grid">
+      <div class="bs-card" id="card-compare">
+        <h3>Total bill: proposal against each model</h3>
+        <p class="bs-muted">€2025 per MWh consumed. Hollow points are interpolated.</p>
+        <div class="bs-legend" id="legend-compare"></div>
+        <div class="bs-chart dash-skeleton" id="chart-compare" data-source="stack"></div>
+      </div>
+      <div class="bs-card" id="card-annual">
+        <h3>Annual bill of all users</h3>
+        <p class="bs-muted">Billion €2025 a year: the price times each model's consumption. The proposal uses PyPSA's consumption. Supplier margin, balancing and CRM levy are not included.</p>
+        <div class="bs-tablewrap"><table id="table-annual"><thead></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+    <div class="bs-card" id="card-open">
+      <h3>Open items, in order of effect on the bill</h3>
+      <ol>
+        <li>Re-solve PyPSA with TIMES's ETS price on power instead of its CO₂ caps. Its energy without CO₂ comes from a dispatch under its own CO₂ prices; that run would make energy and CO₂ consistent.</li>
+        <li>Add the supplier margin, balancing and the CRM levy, taken from observed 2024 and 2025 bills.</li>
+        <li>Correct for prosumers. Bills charge tariffs and taxes on grid withdrawals; this page charges them on every MWh consumed, including rooftop self-consumption.</li>
+        <li>Index transmission on Elia's investment plan or on PyPSA's Belgian transmission cost.</li>
+        <li>Agree with ICEDD which tariffs public charging, trucks and agriculture pay. Here they pay the services tariffs.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="bs-section" id="notes">
+    <h2>Notes</h2>
+    <div class="bs-grid">
+      <div class="bs-card" id="card-mix">
+        <h3>Tariff classes behind each user</h3>
+        <p class="bs-muted">Share of the user's consumption paying residential, services and industry tariffs. TIMES's end uses carry their sector; PyPSA's profiles take TIMES's split of the same end use. Agriculture, public charging, trucks and rail pay the services tariffs.</p>
+        <div class="bs-tablewrap"><table id="table-mix"><thead></thead><tbody></tbody></table></div>
+      </div>
+      <div class="bs-card" id="card-checks">
+        <h3>TIMES rebuilt against ICEDD's workbook</h3>
+        <p class="bs-muted">Each sector's bill with all its end uses, €2025/MWh. The tariffs are the same; the gap is the energy. The workbook weights it by grid withdrawals, this page by consumption, which includes rooftop self-consumption. Where TIMES covers home EV charging with rooftop PV, residential withdrawals fall in dearer timeslices than residential consumption.</p>
+        <div class="bs-tablewrap"><table id="table-checks"><thead></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+    <div class="bs-card" id="card-ets">
+      <h3>TIMES's ETS price</h3>
+      <p class="bs-muted">€2025 per tonne, the ETSCO2N marginal. Where TIMES bounds net ETS emissions, it is net of that bound's dual. It sets the CO₂ cost of sections 1 and 3.</p>
+      <div class="bs-tablewrap"><table id="table-ets"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const PERIODS = [2025, 2030, 2035, 2040, 2045, 2050];
+  const SOLVED = [2025, 2030, 2040, 2050];
+  const ORDER = ['energy_observed', 'energy_non_co2', 'co2_times', 'co2_eu', 'co2_national', 'co2_storage', 'energy_total',
+    'losses', 'transport', 'distribution', 'green_certificates', 'federal', 'regional', 'other_taxes', 'supplier', 'vat',
+    'total', 'import_cap'];
+  const GROUPS = [
+    ['energy', 'Energy without CO₂ (2025 proposal: observed)', 0],
+    ['co2_main', 'CO₂: from TIMES (TIMES, proposal) or EU cap (PyPSA)', 1],
+    ['co2_national', 'CO₂: national caps', 2],
+    ['co2_storage', 'CO₂: storage limit', 3],
+    ['losses', 'Grid losses (TIMES)', 4],
+    ['transport', 'Transmission', 5],
+    ['distribution', 'Distribution', 6],
+    ['levies', 'Green certificates, surcharges, other taxes', 7],
+    ['vat', 'VAT', null],
+  ];
+  const KEYS = GROUPS.map((g) => g[0]);
+  const GCOLOR = Object.fromEntries(GROUPS.map(([k, , i]) => [k, i]));
+  const STATUS = { model: 'Model output', derived: 'Derived from model output', estimated: 'Estimated',
+    assumption: 'Assumption', interpolated: 'Interpolated', observed: 'Observed', gap: 'Missing' };
+  const CAT = { all: 'All uses', std: 'Without EV and heating' };
+  const SECTION_LABEL = { TIMES: 'TIMES', PyPSA: 'PyPSA as solved', Proposal: 'Proposal' };
+  const CLASS_LABEL = { RSD: 'residential tariffs', COM: 'services tariffs', IND: 'industry tariffs' };
+  const f0 = d3.format(',.0f');
+  const f1 = d3.format(',.1f');
+  const pct = d3.format('.0%');
+  const color = (i) => (i === null || i === undefined ? 'var(--cds-chart-muted)' : dash.colors[i]);
+  const num = (x) => (x === '' || x === null || x === undefined || Number.isNaN(Number(x)) ? null : Number(x));
+  const state = { cat: 'all' };
+  let STACK = null;
+  let MIX = null;
+  let CHECKS = null;
+
+  function mark(el, source, field, id) {
+    el.setAttribute('data-source', source);
+    el.setAttribute('data-field', field);
+    el.setAttribute('data-where', 'id=' + id);
+  }
+  function unmark(el) {
+    el.removeAttribute('data-source');
+    el.removeAttribute('data-field');
+    el.removeAttribute('data-where');
+  }
+  function failed(box) {
+    box.classList.remove('dash-skeleton');
+    const d = document.createElement('div');
+    d.className = 'bs-fail';
+    d.textContent = 'Failed to load';
+    box.replaceChildren(d);
+  }
+  function tipFor(box) {
+    let t = box.querySelector(':scope > .bs-tip');
+    if (!t) {
+      t = document.createElement('div');
+      t.className = 'bs-tip';
+      t.hidden = true;
+      box.appendChild(t);
+    }
+    return t;
+  }
+  function placeTip(box, t, clientX, clientY) {
+    t.hidden = false;
+    const b = box.getBoundingClientRect();
+    let left = clientX - b.left + 14;
+    let top = clientY - b.top + 14;
+    if (left + t.offsetWidth > b.width) left = Math.max(0, clientX - b.left - t.offsetWidth - 14);
+    if (top + t.offsetHeight > b.height) top = Math.max(0, b.height - t.offsetHeight);
+    t.style.left = left + 'px';
+    t.style.top = top + 'px';
+  }
+  function tipRow(t, sw, label, value) {
+    const row = document.createElement('div');
+    row.className = 'bs-tip-r';
+    if (sw !== undefined) {
+      const s = document.createElement('span');
+      s.className = 'bs-sw';
+      s.style.background = sw;
+      row.appendChild(s);
+    }
+    const l = document.createElement('span');
+    l.textContent = label;
+    const v = document.createElement('span');
+    v.className = 'bs-tip-v';
+    v.textContent = value;
+    row.append(l, v);
+    t.appendChild(row);
+  }
+
+  // ------------------------------------------------------------------ legends and header
+  function drawLegend() {
+    const box = document.getElementById('legend-groups');
+    box.replaceChildren();
+    for (const [, label, i] of GROUPS) {
+      const c = document.createElement('span');
+      c.className = 'bs-chip';
+      const s = document.createElement('span');
+      s.className = 'bs-sw';
+      s.style.background = color(i);
+      c.append(s, document.createTextNode(label));
+      box.appendChild(c);
+    }
+  }
+  function totalRow(section, y) {
+    return STACK && STACK.find((r) => r.section === section && r.category === state.cat && r.year === y && r.component === 'total');
+  }
+  function drawTakeaway() {
+    document.querySelector('#takeaway .tk-cat').textContent = 'Average user, ' + CAT[state.cat].toLowerCase();
+    for (const el of document.querySelectorAll('#takeaway [data-tk]')) {
+      const [section, y] = el.dataset.tk.split('|');
+      const r = totalRow(section, Number(y));
+      if (r && r.value !== null) {
+        el.textContent = f0(r.value);
+        mark(el, 'stack', 'value', r.id);
+      } else {
+        el.textContent = '—';
+        unmark(el);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ stacked bars
+  function yMax() {
+    const m = d3.max(STACK.filter((r) => r.component === 'total'), (r) => r.value) || 1;
+    return d3.scaleLinear([0, m * 1.08], [0, 1]).nice().domain()[1];
+  }
+  function axes(svg, W, H, ymax, right) {
+    const y = d3.scaleLinear([0, ymax], [H - 26, 14]);
+    const ticks = y.ticks(5);
+    const probe = svg.append('text').style('font-size', 'var(--cds-font-size-caption)').text(f0(ticks[ticks.length - 1]));
+    const lw = probe.node().getComputedTextLength();
+    probe.remove();
+    const left = Math.ceil(lw) + 10;
+    const g = svg.append('g');
+    g.selectAll('line').data(ticks).join('line')
+      .attr('x1', left).attr('x2', W - right).attr('y1', (d) => y(d)).attr('y2', (d) => y(d))
+      .style('stroke', 'var(--cds-chart-grid)').style('stroke-width', 1);
+    g.selectAll('text').data(ticks).join('text')
+      .attr('x', left - 6).attr('y', (d) => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end')
+      .style('fill', 'var(--color-fg-muted)').style('font-size', 'var(--cds-font-size-caption)').text((d) => f0(d));
+    return { y, left };
+  }
+  function textWidth(svg, texts) {
+    const probe = svg.append('text').style('font-size', 'var(--cds-font-size-caption)');
+    const w = d3.max(texts, (t) => probe.text(t).node().getComputedTextLength()) || 0;
+    probe.remove();
+    return w;
+  }
+  function yearLabels(svg, items, xpos, label, H, step) {
+    const every = Math.max(1, Math.ceil((textWidth(svg, items.map(label)) + 8) / step));
+    svg.append('g').selectAll('text').data(items.filter((_, i) => i % every === 0)).join('text')
+      .attr('x', xpos).attr('y', H - 8).attr('text-anchor', 'middle')
+      .style('fill', 'var(--color-fg-muted)').style('font-size', 'var(--cds-font-size-caption)').text(label);
+  }
+  function stackChart(id, section) {
+    const box = document.getElementById(id);
+    box.querySelector('svg')?.remove();
+    box.querySelector('.bs-fail')?.remove();
+    const W = box.clientWidth;
+    if (!STACK || !W) return;
+    box.classList.remove('dash-skeleton');
+    const sel = STACK.filter((r) => r.section === section && r.category === state.cat);
+    const data = PERIODS.map((year) => {
+      const o = { year, interp: false, est: new Set(), total: null };
+      for (const k of KEYS) o[k] = 0;
+      for (const r of sel) {
+        if (r.year !== year) continue;
+        if (r.status === 'interpolated') o.interp = true;
+        if (r.component === 'total') o.total = r.value;
+        if (!KEYS.includes(r.group) || r.value === null) continue;
+        o[r.group] += r.value;
+        if (r.status === 'estimated') o.est.add(r.group);
+      }
+      return o;
+    });
+    const H = 300;
+    const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', `${SECTION_LABEL[section]}: price components by year`);
+    const { y, left } = axes(svg, W, H, yMax(), 8);
+    const x = d3.scaleBand(PERIODS, [left, W - 8]).paddingInner(0.35).paddingOuter(0.2);
+    const pid = 'hatch-' + id;
+    const pat = svg.append('defs').append('pattern').attr('id', pid).attr('patternUnits', 'userSpaceOnUse')
+      .attr('width', 6).attr('height', 6).attr('patternTransform', 'rotate(45)');
+    pat.append('line').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 6)
+      .style('stroke', 'var(--color-bg)').style('stroke-width', 2).style('stroke-opacity', 0.65);
+    const series = d3.stack().keys(KEYS).offset(d3.stackOffsetDiverging)(data);
+    const bars = svg.append('g');
+    for (const s of series) {
+      const segs = s.filter((d) => Math.abs(d[1] - d[0]) > 1e-9);
+      const top = (d) => y(Math.max(d[0], d[1]));
+      const hgt = (d) => Math.abs(y(d[0]) - y(d[1]));
+      bars.append('g').selectAll('rect').data(segs).join('rect')
+        .attr('x', (d) => x(d.data.year)).attr('width', x.bandwidth()).attr('y', top).attr('height', hgt)
+        .style('fill', color(GCOLOR[s.key])).style('opacity', (d) => (d.data.interp ? 0.5 : 1));
+      bars.append('g').selectAll('rect').data(segs.filter((d) => d.data.est.has(s.key))).join('rect')
+        .attr('x', (d) => x(d.data.year)).attr('width', x.bandwidth()).attr('y', top).attr('height', hgt)
+        .style('fill', `url(#${pid})`).style('pointer-events', 'none');
+    }
+    const totals = data.filter((d) => d.total !== null);
+    if (textWidth(svg, totals.map((d) => f0(d.total))) + 4 <= x.step()) {
+      svg.append('g').selectAll('text').data(totals).join('text')
+        .attr('x', (d) => x(d.year) + x.bandwidth() / 2).attr('y', (d) => y(d.total) - 5).attr('text-anchor', 'middle')
+        .style('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').text((d) => f0(d.total));
+    }
+    yearLabels(svg, data, (d) => x(d.year) + x.bandwidth() / 2, (d) => (d.interp ? d.year + '*' : String(d.year)), H, x.step());
+    const t = tipFor(box);
+    svg.append('g').selectAll('rect').data(data).join('rect')
+      .attr('x', (d) => x(d.year) - (x.step() - x.bandwidth()) / 2).attr('width', x.step()).attr('y', 0).attr('height', H)
+      .style('fill', 'transparent')
+      .on('mouseenter mousemove', (ev, d) => {
+        t.replaceChildren();
+        const h = document.createElement('div');
+        h.className = 'bs-tip-h';
+        h.textContent = `${SECTION_LABEL[section]}, ${d.year}${d.interp ? ', interpolated' : ''}`;
+        t.appendChild(h);
+        for (const [k, label, i] of GROUPS.slice().reverse()) {
+          if (!d[k]) continue;
+          tipRow(t, color(i), label + (d.est.has(k) ? ', estimated' : ''), f1(d[k]));
+        }
+        if (d.total !== null) tipRow(t, undefined, 'Total, €/MWh', f1(d.total));
+        placeTip(box, t, ev.clientX, ev.clientY);
+      })
+      .on('mouseleave', () => { t.hidden = true; });
+  }
+
+  // ------------------------------------------------------------------ component tables
+  function cellNote(td, r) {
+    td.dataset.note = `${STATUS[r.status] || r.status}${r.note ? '. ' + r.note : ''}`;
+    td.tabIndex = 0;
+  }
+  function stackTable(id, section) {
+    const tbl = document.getElementById(id);
+    const head = tbl.tHead;
+    const body = tbl.tBodies[0];
+    head.replaceChildren();
+    body.replaceChildren();
+    if (!STACK) return;
+    const sel = STACK.filter((r) => r.section === section && r.category === state.cat);
+    const by = new Map(sel.map((r) => [r.component + '|' + r.year, r]));
+    const interp = (y) => sel.some((r) => r.year === y && r.status === 'interpolated');
+    const hr = head.insertRow();
+    const th0 = document.createElement('th');
+    th0.textContent = '€2025/MWh';
+    hr.appendChild(th0);
+    for (const y of PERIODS) {
+      const th = document.createElement('th');
+      th.textContent = interp(y) ? y + '*' : String(y);
+      hr.appendChild(th);
+    }
+    for (const comp of ORDER) {
+      const rs = PERIODS.map((y) => by.get(comp + '|' + y));
+      const r0 = rs.find(Boolean);
+      if (!r0) continue;
+      const tr = body.insertRow();
+      tr.className = { total: 'bs-total', energy_total: 'bs-sub', import_cap: 'bs-info' }[comp] || '';
+      const td0 = tr.insertCell();
+      const sw = document.createElement('span');
+      sw.className = 'bs-sw';
+      if (r0.group in GCOLOR) sw.style.background = color(GCOLOR[r0.group]);
+      else sw.style.visibility = 'hidden';
+      td0.append(sw, document.createTextNode(r0.label));
+      for (const r of rs) {
+        const td = tr.insertCell();
+        if (!r) {
+          td.textContent = '–';
+          td.className = 'st-none';
+          continue;
+        }
+        td.className = 'st-' + r.status;
+        if (r.value === null) td.textContent = 'not included';
+        else {
+          td.textContent = f1(r.value);
+          mark(td, 'stack', 'value', r.id);
+        }
+        cellNote(td, r);
+      }
+    }
+  }
+  function bindNotes(card) {
+    const t = tipFor(card);
+    const show = (td, x, y) => {
+      t.replaceChildren();
+      const h = document.createElement('div');
+      h.textContent = td.dataset.note;
+      t.appendChild(h);
+      placeTip(card, t, x, y);
+    };
+    card.addEventListener('mouseover', (ev) => {
+      const td = ev.target.closest('td[data-note]');
+      if (td) show(td, ev.clientX, ev.clientY);
+      else t.hidden = true;
+    });
+    card.addEventListener('mouseleave', () => { t.hidden = true; });
+    card.addEventListener('focusin', (ev) => {
+      const td = ev.target.closest('td[data-note]');
+      if (!td) return;
+      const b = td.getBoundingClientRect();
+      show(td, b.left, b.bottom);
+    });
+    card.addEventListener('focusout', () => { t.hidden = true; });
+  }
+
+  // ------------------------------------------------------------------ comparison of totals
+  const SERIES = [['Proposal', 0], ['TIMES', 5], ['PyPSA', 1]];
+  function compareLegend() {
+    const box = document.getElementById('legend-compare');
+    box.replaceChildren();
+    for (const [section, ci] of SERIES) {
+      const c = document.createElement('span');
+      c.className = 'bs-chip';
+      const sw = document.createElement('span');
+      sw.className = 'bs-sw';
+      sw.style.background = color(ci);
+      c.append(sw, document.createTextNode(SECTION_LABEL[section]));
+      box.appendChild(c);
+    }
+  }
+  function compareChart() {
+    const box = document.getElementById('chart-compare');
+    box.querySelector('svg')?.remove();
+    box.querySelector('.bs-fail')?.remove();
+    const W = box.clientWidth;
+    if (!STACK || !W) return;
+    box.classList.remove('dash-skeleton');
+    const lines = SERIES.map(([section, ci]) => ({
+      section, ci, label: SECTION_LABEL[section],
+      pts: PERIODS.map((year) => {
+        const r = totalRow(section, year);
+        return { year, v: r ? r.value : null, interp: r ? r.status === 'interpolated' : false };
+      }).filter((p) => p.v !== null),
+    }));
+    const H = 300;
+    const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', 'Total bill by year: proposal, TIMES and PyPSA');
+    const { y, left } = axes(svg, W, H, yMax(), 10);
+    const x = d3.scalePoint(PERIODS, [left, W - 10]).padding(0.4);
+    yearLabels(svg, PERIODS, (d) => x(d), (d) => String(d), H, x.step());
+    const line = d3.line().x((d) => x(d.year)).y((d) => y(d.v));
+    for (const l of lines) {
+      svg.append('path').datum(l.pts).attr('d', line).style('fill', 'none').style('stroke', color(l.ci))
+        .style('stroke-width', 2).style('stroke-linecap', 'round').style('stroke-linejoin', 'round');
+      svg.append('g').selectAll('circle').data(l.pts).join('circle')
+        .attr('cx', (d) => x(d.year)).attr('cy', (d) => y(d.v)).attr('r', 3.5)
+        .style('fill', (d) => (d.interp ? 'var(--color-panel)' : color(l.ci))).style('stroke', color(l.ci)).style('stroke-width', 1.5);
+    }
+    const t = tipFor(box);
+    svg.append('g').selectAll('rect').data(PERIODS).join('rect')
+      .attr('x', (d) => x(d) - x.step() / 2).attr('width', x.step()).attr('y', 0).attr('height', H)
+      .style('fill', 'transparent')
+      .on('mouseenter mousemove', (ev, year) => {
+        t.replaceChildren();
+        const h = document.createElement('div');
+        h.className = 'bs-tip-h';
+        h.textContent = `${year}, €2025/MWh`;
+        t.appendChild(h);
+        for (const l of lines) {
+          const p = l.pts.find((q) => q.year === year);
+          if (p) tipRow(t, color(l.ci), l.label + (p.interp ? ', interpolated' : ''), f1(p.v));
+        }
+        placeTip(box, t, ev.clientX, ev.clientY);
+      })
+      .on('mouseleave', () => { t.hidden = true; });
+  }
+
+  // ------------------------------------------------------------------ small tables
+  function headRow(tbl, first, years) {
+    tbl.tHead.replaceChildren();
+    tbl.tBodies[0].replaceChildren();
+    const hr = tbl.tHead.insertRow();
+    for (const v of [first, ...years.map(String)]) {
+      const th = document.createElement('th');
+      th.textContent = v;
+      hr.appendChild(th);
+    }
+  }
+  function addRow(tbl, label, cells) {
+    const tr = tbl.tBodies[0].insertRow();
+    const td0 = tr.insertCell();
+    td0.textContent = label;
+    for (const c of cells) {
+      const td = tr.insertCell();
+      if (!c) {
+        td.textContent = '–';
+        td.className = 'st-none';
+        continue;
+      }
+      td.textContent = c.text;
+      if (c.cls) td.className = c.cls;
+      mark(td, c.source, c.field, c.id);
+    }
+    return tr;
+  }
+  function annualTable() {
+    const tbl = document.getElementById('table-annual');
+    headRow(tbl, 'Billion €2025 a year', PERIODS);
+    if (!STACK) return;
+    for (const section of ['Proposal', 'TIMES', 'PyPSA']) {
+      addRow(tbl, SECTION_LABEL[section], PERIODS.map((y) => {
+        const r = totalRow(section, y);
+        return r && r.bn_eur !== null ? { text: f1(r.bn_eur), source: 'stack', field: 'bn_eur', id: r.id,
+          cls: r.status === 'interpolated' ? 'st-interpolated' : '' } : null;
+      }));
+    }
+    for (const [section, label] of [['TIMES', 'Consumption, TWh: TIMES'], ['PyPSA', 'Consumption, TWh: PyPSA and the proposal']]) {
+      const tr = addRow(tbl, label, PERIODS.map((y) => {
+        const r = totalRow(section, y);
+        return r && r.twh !== null ? { text: f1(r.twh), source: 'stack', field: 'twh', id: r.id,
+          cls: r.status === 'interpolated' ? 'st-interpolated' : '' } : null;
+      }));
+      tr.className = 'bs-sub';
+    }
+  }
+  function coverageTable() {
+    const tbl = document.getElementById('table-coverage');
+    headRow(tbl, CAT[state.cat], SOLVED);
+    if (!CHECKS) return;
+    const get = (kind, y) => CHECKS.find((r) => r.id === `${kind}|${state.cat}|${y}`);
+    addRow(tbl, 'Energy in hours rebuilt directly', SOLVED.map((y) => {
+      const r = get('co2_coverage', y);
+      return r ? { text: pct(r.value), source: 'checks', field: 'value', id: r.id } : null;
+    }));
+    addRow(tbl, 'CO₂ part, €/MWh: decile fill (used)', SOLVED.map((y) => {
+      const r = get('co2_simple', y);
+      return r ? { text: f1(r.value), source: 'checks', field: 'value', id: r.id, cls: 'st-estimated' } : null;
+    }));
+    addRow(tbl, 'CO₂ part, €/MWh: plain scaling', SOLVED.map((y) => {
+      const r = get('co2_simple', y);
+      return r && r.reference !== null ? { text: f1(r.reference), source: 'checks', field: 'reference', id: r.id } : null;
+    }));
+  }
+  function mixTable() {
+    const tbl = document.getElementById('table-mix');
+    headRow(tbl, CAT[state.cat], PERIODS);
+    if (!MIX) return;
+    for (const model of ['TIMES', 'PyPSA']) {
+      for (const cls of ['RSD', 'COM', 'IND']) {
+        addRow(tbl, `${model}, ${CLASS_LABEL[cls]}`, PERIODS.map((y) => {
+          const id = `${model}|${state.cat}|${y}|${cls}`;
+          const r = MIX.find((q) => q.id === id);
+          return r ? { text: pct(r.share), source: 'mix', field: 'share', id } : null;
+        }));
+      }
+    }
+  }
+  function checksTable() {
+    const tbl = document.getElementById('table-checks');
+    headRow(tbl, '€2025/MWh', PERIODS);
+    if (!CHECKS) return;
+    for (const sec of ['RSD', 'COM', 'IND']) {
+      for (const [field, label] of [['value', 'rebuilt here'], ['reference', 'ICEDD workbook']]) {
+        const tr = addRow(tbl, `${sec}, ${label}`, PERIODS.map((y) => {
+          const r = CHECKS.find((q) => q.id === `times_vs_workbook|${sec}|${y}`);
+          return r && r[field] !== null ? { text: f1(r[field]), source: 'checks', field, id: r.id } : null;
+        }));
+        if (field === 'reference') tr.className = 'bs-sub';
+      }
+    }
+  }
+  function etsTable() {
+    const tbl = document.getElementById('table-ets');
+    headRow(tbl, '€2025/t', PERIODS);
+    if (!CHECKS) return;
+    addRow(tbl, 'TIMES ETS price', PERIODS.map((y) => {
+      const r = CHECKS.find((q) => q.id === `times_ets|${y}`);
+      return r ? { text: f0(r.value), source: 'checks', field: 'value', id: r.id } : null;
+    }));
+  }
+
+  // ------------------------------------------------------------------ draw
+  function drawAll() {
+    drawTakeaway();
+    stackChart('chart-times', 'TIMES');
+    stackChart('chart-pypsa', 'PyPSA');
+    stackChart('chart-proposal', 'Proposal');
+    compareChart();
+    stackTable('table-times', 'TIMES');
+    stackTable('table-pypsa', 'PyPSA');
+    stackTable('table-proposal', 'Proposal');
+    annualTable();
+    coverageTable();
+    mixTable();
+    checksTable();
+    etsTable();
+  }
+  function render() {
+    const s = dash.data('stack');
+    const m = dash.data('mix');
+    const c = dash.data('checks');
+    STACK = s.status === 'ok' ? s.data.map((r) => ({ ...r, year: Number(r.year), value: num(r.value), twh: num(r.twh), bn_eur: num(r.bn_eur) })) : null;
+    MIX = m.status === 'ok' ? m.data.map((r) => ({ ...r, year: Number(r.year), share: num(r.share), twh: num(r.twh) })) : null;
+    CHECKS = c.status === 'ok' ? c.data.map((r) => ({ ...r, year: Number(r.year), value: num(r.value), reference: num(r.reference) })) : null;
+    if (s.status === 'error' || s.status === 'missing') {
+      for (const id of ['chart-times', 'chart-pypsa', 'chart-proposal', 'chart-compare']) failed(document.getElementById(id));
+    }
+    drawAll();
+  }
+
+  drawLegend();
+  compareLegend();
+  for (const card of ['card-times', 'card-pypsa', 'card-proposal']) bindNotes(document.getElementById(card));
+  for (const b of document.querySelectorAll('.bs-seg button')) {
+    b.addEventListener('click', () => {
+      state.cat = b.dataset.cat;
+      for (const o of document.querySelectorAll('.bs-seg button')) o.setAttribute('aria-pressed', String(o === b));
+      drawAll();
+    });
+  }
+  dash.onData(render);
+})();
+</script>

@@ -11,6 +11,10 @@ import { FunnelMap, Loupe, loadAttribution, decodePoints, GREEN, FAMILY } from "
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const EXPORT = params.get("export"); // "portrait" | "landscape" | null
+// ?kiosk=1: one window over two stacked screens, mouse only (fair stand).
+// ?idle=<s> sets the delay before the page resets and loops on its own.
+const KIOSK = !EXPORT && params.has("kiosk");
+const IDLE_MS = 1000 * (+params.get("idle") || 90);
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const T = await (await fetch("textes.json")).json();
@@ -338,6 +342,8 @@ function renderCard() {
   const chip = fam
     ? `<span class="fam-chip" style="--c:${FAMILY[fam]}"></span><span class="fam-name">${typo(T.familles[st.famille])}</span>`
     : "";
+  const why = `<p class="card-why"><span class="why-label">Pourquoi ?</span> ${tpl(st.pourquoi, values())}</p>`;
+  // In the kiosk the card is two columns: the "why" goes under the picture.
   $("card").innerHTML = `
     <div class="card-media${fam ? "" : " neutral"}" style="--c:${fam ? FAMILY[fam] : GREEN}">
       ${imageFor(id)}
@@ -350,9 +356,10 @@ function renderCard() {
       <p class="card-rule">${ruleLine(id)}</p>
       <div class="card-effect">${effectLines(id).join("")}</div>
       ${etsiNotes(id)}
-      <p class="card-why"><span class="why-label">Pourquoi ?</span> ${tpl(st.pourquoi, values())}</p>
-      ${id === "bilan" && !EXPORT ? `<a class="card-cta" href="#et-si">${typo(T.et_si.titre)} ↓</a>` : ""}
-    </div>`;
+      ${KIOSK ? "" : why}
+      ${id === "bilan" && !EXPORT && !KIOSK ? `<a class="card-cta" href="#et-si">${typo(T.et_si.titre)} ↓</a>` : ""}
+    </div>
+    ${KIOSK ? why : ""}`;
   if (!EXPORT) {
     const seqIdx = seq.indexOf(id);
     $("card").dataset.pos = `${seqIdx + 1}/${seq.length}`;
@@ -562,7 +569,7 @@ function renderEtsi() {
       const patch = { etape: e };
       if (e === "7bis" && !state.interdistance) patch.interdistance = 4;
       update(patch);
-      $("map-box").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "center" });
+      if (!KIOSK) $("map-box").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "center" });
       closeDrawer();
     };
   }
@@ -671,6 +678,91 @@ function setupHover() {
     tip.classList.add("show");
   });
   $("map-box").addEventListener("mouseleave", () => tip.classList.remove("show"));
+}
+
+// ---------------------------------------------------------------------------
+// Kiosk (?kiosk=1): two stacked screens, one window, a mouse and no keyboard
+// ---------------------------------------------------------------------------
+// The top half of the window is the map, the bottom half the controls; the
+// split falls on the bezel, so nothing may straddle 50vh. Everything that
+// leaves the page (report PDF, context menu, middle click, drags) is removed,
+// and after IDLE_MS without input the page resets and plays the steps in a
+// loop until the next visitor moves the mouse.
+function setupKiosk() {
+  document.body.classList.add("kiosk");
+  const screen = (cls, ...nodes) => {
+    const d = document.createElement("div");
+    d.className = `screen ${cls}`;
+    d.append(...nodes);
+    return d;
+  };
+  const panels = document.createElement("div");
+  panels.className = "kiosk-panels";
+  panels.append($("card"), $("et-si"));
+  const hint = document.createElement("div");
+  hint.className = "kiosk-hint";
+  hint.innerHTML = `${icon("souris", { size: 22 })}<span>${typo(T.kiosque.invitation)}</span>`;
+  $("page").prepend(
+    screen("screen-top", document.querySelector(".top"), document.querySelector(".map-panel")),
+    screen("screen-bottom", $("timeline"), panels, $("credits"), hint),
+  );
+
+  const block = (e) => e.preventDefault();
+  for (const ev of ["contextmenu", "auxclick", "dragstart", "selectstart"]) {
+    document.addEventListener(ev, block, { capture: true });
+  }
+  // Middle click (autoscroll, paste) and the back/forward side buttons.
+  for (const ev of ["mousedown", "mouseup"]) {
+    document.addEventListener(ev, (e) => e.button !== 0 && e.preventDefault(), { capture: true });
+  }
+
+  // The card pictures load one step at a time; fetch them all now so a
+  // network drop during the day does not leave holes.
+  for (const e of T.etapes) if (e.image) new Image().src = `img/${e.image}.jpg`;
+
+  let last = performance.now();
+  let lx = null, ly = null;
+  const wake = () => {
+    last = performance.now();
+    if (attract) stopAttract();
+  };
+  // Chromium sends pointermove when the page changes under a still cursor:
+  // only a real displacement counts.
+  addEventListener("pointermove", (e) => {
+    if (e.screenX === lx && e.screenY === ly) return;
+    lx = e.screenX;
+    ly = e.screenY;
+    wake();
+  }, { capture: true, passive: true });
+  for (const ev of ["pointerdown", "wheel"]) addEventListener(ev, wake, { capture: true, passive: true });
+  setInterval(() => {
+    if (!attract && performance.now() - last > IDLE_MS) startAttract();
+  }, 1000);
+}
+
+let attract = null;
+function startAttract() {
+  stopPlay();
+  if ($("methode").open) $("methode").close();
+  if ($("loupe").classList.contains("big")) {
+    $("loupe").classList.remove("big");
+    setTimeout(() => map.placeLeader($("loupe")), 320);
+  }
+  document.body.classList.add("attract");
+  update({ ...DEFAULT });
+  attract = setTimeout(attractTick, 6000);
+}
+function attractTick() {
+  const s = sequence();
+  const i = s.indexOf(state.etape);
+  const next = i < 0 || i >= s.length - 1 ? "0" : s[i + 1];
+  update({ etape: next });
+  attract = setTimeout(attractTick, next === "bilan" ? 10000 : next === "0" ? 6000 : 4500);
+}
+function stopAttract() {
+  clearTimeout(attract);
+  attract = null;
+  document.body.classList.remove("attract");
 }
 
 // ---------------------------------------------------------------------------
@@ -806,6 +898,7 @@ window.infographic = { T, META, sequence, values };
 // Start
 // ---------------------------------------------------------------------------
 if (EXPORT) document.body.classList.add("export", EXPORT);
+if (KIOSK) setupKiosk();
 Object.assign(state, readHash());
 renderStatic();
 setupHover();

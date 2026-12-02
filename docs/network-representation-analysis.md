@@ -675,6 +675,12 @@ flowchart LR
 
 ## 8. Plan: extend to a multi-node transmission model (deeper grid)
 
+> **Superseded 2026-11-25** by [`transmission-granularity-plan.md`](transmission-granularity-plan.md),
+> which details this plan with the Elia data now identified (JAO static grid model,
+> DSO infeed per station, hosting-capacity map), the 2030 vs 2040–2050 split, the HV
+> transformer constraint and the NIC6 compute budget. Kept below for the record. Item 3
+> is already fixed (`scripts/cluster_network.py:670`).
+
 Goal: resolve **internal Belgian (especially Walloon) transmission constraints** and reduce over-coarse neighbour representation, while staying compatible with the existing Snakemake workflow.
 
 ### Phase 1 — Refine clustering without new data (low effort)

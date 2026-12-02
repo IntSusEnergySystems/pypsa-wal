@@ -53,6 +53,7 @@ const P = {
   hausse: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   baisse: '<path d="M12 5v14M6 13l6 6 6-6"/>',
   fermer: '<path d="M6 6l12 12M18 6 6 18"/>',
+  souris: '<rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 6.5v3.5"/>',
 };
 
 export function icon(name, { size = 24, cls = "", stroke = 2, title = "" } = {}) {

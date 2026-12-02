@@ -4,6 +4,7 @@
 #   pypsa/         pypsa2html (untouched library; its own index.html)
 #   times/         TIMES Sankey pages (times_pypsa)
 #   indicators/    TIMES scenario indicator pages + CSV tables (times_pypsa)
+#   bills/         electricity bill stack (bill_dashboard_data.py, run by hand)
 #
 # publish_html rsyncs that whole folder to
 # https://pypsa.squoilin.eu/intervec/<scenario>_<YYYYMMDD>/
@@ -63,6 +64,13 @@ if html_hub_inputs():
                     '  <li><a href="indicators/times_indicators_index.html">'
                     "TIMES scenario indicators</a> — demand, emissions, heat and "
                     "power trajectories, with the tables behind them</li>"
+                )
+            # written by scripts/walloon_scripts/bill_dashboard_data.py, outside the workflow
+            if (Path(output.index).parent / "bills" / "bill_dashboard.html").exists():
+                items.append(
+                    '  <li><a href="bills/bill_dashboard.html">Electricity bill stack</a>'
+                    " — the Walloon electricity price, component by component, in TIMES, "
+                    "in PyPSA and combined</li>"
                 )
             Path(output.index).write_text(
                 "<!DOCTYPE html>\n"

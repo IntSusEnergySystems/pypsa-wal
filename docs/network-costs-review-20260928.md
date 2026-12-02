@@ -626,6 +626,8 @@ the TIMES value and the relative gap.
 ### 8.3 Procedure
 
 1. After each PyPSA run: run `network_cost_report.py`, then `bill_harmonisation.py`.
+   The energy part of the bill handed to TIMES comes from `export_energy_prices.py`,
+   whose decisions are in [`electricity-energy-price.md`](electricity-energy-price.md).
 2. Read the gaps. At the time of writing, three are structural:
    * the wholesale price level (§9);
    * the mark-ups, constant 2025–2050, while network revenue requirements and volumes

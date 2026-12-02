@@ -890,4 +890,4 @@ infographic:
     identity_file: "~/.ssh/rsa_labothap"
     remote_dir: "/home/pypsa/public_html"
     public_url: "https://pypsa.squoilin.eu"
-    folder: "eolien_wallonie_20260923"
+    folder: "eolien_wallonie_20261122"

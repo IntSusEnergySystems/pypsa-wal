@@ -39,7 +39,7 @@ the run finished; section 11 says whether it is right.
 | Run name (`RDIR`) | `walloon/<scenario>/` — `run.prefix: walloon` plus one entry of `run.name` (default `scen_demande_haute`) |
 | Foresight | Myopic (2025 → 2030 → 2040 → 2050) |
 | Countries | BE, FR, GB, NL, DE, LU |
-| Spatial clustering | Custom 3-node Belgium (`adm` + `custom_busmap_BE`) |
+| Spatial clustering | Custom 3-node Belgium (`adm` + `custom_busmap_BE`); finer grid planned in [`docs/transmission-granularity-plan.md`](docs/transmission-granularity-plan.md) |
 | Temporal resolution | `clustering.temporal.resolution_sector: 1h`. Expensive with option B′ on; 6h is the usual testing value — see [Reducing runtime for testing](#reducing-runtime-for-testing). |
 | Weather year | **2010** (`atlite.default_cutout: europe-2010-sarah3-era5`) |
 | Solver | Gurobi (`gurobi-default`) |
@@ -556,6 +556,7 @@ CWaPE/CREG accounts, non-capacity OPEX and regulated add-ons, in
 ```bash
 python scripts/walloon_scripts/network_cost_report.py results/walloon/<scenario>   # csvs/network_costs_calibrated.csv + network_cost_segments.csv
 python scripts/walloon_scripts/bill_harmonisation.py results/walloon/<scenario>    # csvs/bill_harmonisation.csv (PyPSA vs TIMES)
+python scripts/walloon_scripts/export_energy_prices.py results/walloon/<scenario>  # csvs/electricity_energy_prices*.csv (energy part of the bill, for TIMES)
 python scripts/walloon_scripts/plot_cost_segments.py --runs results/walloon/<scenario> ...   # network bars from the report (default)
 ```
 
@@ -565,7 +566,15 @@ python scripts/walloon_scripts/plot_cost_segments.py --runs results/walloon/<sce
   costs.** The first mixes in a gas slice from another cost file. The second pools
   the whole six-country grid by capacity.
 * **Bills use the Belgian zonal HV price plus the calibrated tariff**, never the LV-bus
-  price. The LV-bus price already contains the distribution capacity rent.
+  price. The LV-bus price already contains the distribution capacity rent. The
+  exported energy price also takes the BEWAL import-cap dual out (12.7 €/MWh in
+  2050), and prices heat pumps and EV charging apart from the standard bills, which
+  they are not part of; the choices and their sizes are in
+  [`docs/electricity-energy-price.md`](docs/electricity-energy-price.md).
+* **The bills themselves**, built from PyPSA's energy and distribution plus ICEDD's
+  decomposition of the TIMES delivery cost, come from `export_bill_inputs.py`
+  (`--workbook`, `--times-scenario`). The plan, decisions and first results are in
+  [`docs/electricity-bills-plan.md`](docs/electricity-bills-plan.md).
 
 If the CO₂ network changes a lot, regenerate the CO₂ trunk factors from a reference
 run:
