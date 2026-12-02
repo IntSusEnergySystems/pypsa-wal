@@ -184,13 +184,22 @@ scenarios:
     label: TEST - Walloon CO2 export capped at 3 Mt/a, power-to-fuel
     results_dir: results/walloon/scen_test_lowccs_ptx
     resources_dir: resources/walloon/scen_test_lowccs_ptx
+  # 19 Oct batch: the central without carbon capture on Walloon CHP plants (district heating).
+  - name: scen_noccschp
+    label: No capture on Walloon CHP plants
+    results_dir: results/walloon/scen_noccschp
+    resources_dir: resources/walloon/scen_noccschp
+  # 20 Oct 2026: the central with carbon capture imposed on Flémalle + Seraing New (1 740 MW_el) from 2040.
+  - name: scen_ccsccgt
+    label: Capture imposed on Flémalle + Seraing CCGTs (2040)
+    results_dir: results/walloon/scen_ccsccgt
+    resources_dir: resources/walloon/scen_ccsccgt
   # NUCLEAR CAPEX SWEEP — a sensitivity, not six scenarios (2026-09-13).
   #
-  # DISABLED for the 30 Sep batch: the six points were solved on 13 Sep (TIMES
-  # nofixnuc 260911, uncalibrated network costs, foreign nuclear free), so their
-  # curve would be drawn inside every new scenario's report as if it were
-  # current. Re-enable the points AND the `sensitivities:` block together once the
-  # sweep is re-run on the new central (pypsa2html refuses a sweep with no points).
+  # RE-ENABLED 18 Oct 2026: the six points were re-run in the 18 Oct batch on the S1
+  # central export (`scen_central_v1_3gw_261016_1710.vd`) with the cabinet's nuclear
+  # parameters (docs/logs/2026-10-18_cabinet_batch_20261017_2010_1h.md D1, D4).
+  # (Disabled 30 Sep - 18 Oct: the 13 Sep points were of another vintage.)
   #
   # scen_nuctip_{9500,7500,6500,6000,5500,4500} are six points of one parametric
   # sweep. They answer a single question — how low new-nuclear CAPEX must go
@@ -203,8 +212,8 @@ scenarios:
   # `nuclear_capex` block under `sensitivities:` at the bottom of this file,
   # which draws the curve on the Sensitivity analyses page.
   #
-  # They are still NOT run through the ClimAct extraction and NOT uploaded to S3
-  # as scenario trees; the sweep's own solve log carries its analysis.
+  # 18 Oct batch: on the user's instruction they were landed like the scenarios
+  # (ClimAct extraction, S3 upload with a `-times-placeholder` label, own page).
   #
   # A further reason not to publish them side by side: their objective values are
   # NOT comparable. The swept `cost:nuclear:investment` also reprices the
@@ -213,6 +222,8 @@ scenarios:
   # docs/logs/2026-09-13_scen_central_cabinet_batch_2010_1h.md. The capacity
   # reading is valid; the cost reading is not. That is why the sweep declares a
   # capacity metric and no cost metric.
+  # DISABLED AGAIN 19 Oct 2026: the sweep is not re-run in the 19 Oct batch (user), and its
+  # 18 Oct trees (16 Oct export, cabinet VOM 3.168, retrofit FOM 1.27 %) are of another vintage.
   # - name: scen_nuctip_9500
   #   label: Nuclear CAPEX 9500 EUR/kW
   #   results_dir: results/walloon/scen_nuctip_9500
@@ -243,11 +254,11 @@ scenarios:
   #   results_dir: results/walloon/scen_nuctip_4500
   #   resources_dir: resources/walloon/scen_nuctip_4500
   #   sensitivity: {sweep: nuclear_capex, value: 4500}
-  # 13 Sep vintage (TIMES 260911); not re-run for the 30 Sep batch.
-  # - name: scen_central_2013
-  #   label: Central — weather year 2013
-  #   results_dir: results/walloon_2013/scen_central_2013
-  #   resources_dir: resources/walloon_2013/scen_central_2013
+  # 18 Oct batch: the central on 2013 weather (prefix walloon_2013), same export.
+  - name: scen_central_2013
+    label: Central — weather year 2013
+    results_dir: results/walloon_2013/scen_central_2013
+    resources_dir: resources/walloon_2013/scen_central_2013
 
 landing:
   scenario: scen_central
@@ -394,6 +405,8 @@ texts:
 # a matching `sensitivity:` marker above. Those scenarios have no pages of
 # their own — see the comment on the sweep points.
 
+# DISABLED 19 Oct 2026 (the sweep is not part of the 19 Oct batch): restore with the scen_nuctip_* entries above.
+sensitivities: []
 # sensitivities:
 #   - id: nuclear_capex
 #     label: Nuclear investment cost

@@ -1022,6 +1022,12 @@ post-processing stay on your machine.
 - Snakemake runs on the **login node** (internet for storage providers) and
   submits each rule to Slurm. Compute nodes run only `add_brownfield` and
   `solve_sector_network_myopic`.
+- **NIC6 (since October 2026) is different: its compute nodes have internet.** The
+  whole preprocessing can run there as one Slurm job (`./cluster/nic5.sh prepare-remote`,
+  below), and so can the heavy half of the landing (post-processing, review scripts,
+  ClimAct extraction, pypsa2html). Only the steps that need the S3 credentials or the
+  pypsa.squoilin.eu key stay on the workstation. Measured figures, one-time setup and
+  traps: [`run_from_office_computer.md`](run_from_office_computer.md) §3c.
 
 Unlike pypsa-eur_negawatt, cluster commands do not take `<scenario>` or
 `<resolution>` arguments — the run, scenario and prefix are config defaults in
@@ -1058,6 +1064,7 @@ Or step by step:
 |---------|--------------|
 | `./cluster/nic5.sh prepare` | **Local**: build un-solved networks for all four horizons (`add_existing_baseyear` brownfield for 2025, `prepare_sector_network` bases for 2030–2050) |
 | `./cluster/nic5.sh push` | `rsync` code + `resources/` + `data/` (minus multi-GB cutout) + `.snakemake/metadata` to scratch |
+| `REMOTE=nic6 ./cluster/nic5.sh prepare-remote` | **On the cluster** (NIC6): the same targets as `prepare`, built by Snakemake inside ONE Slurm job on a compute node (`PREP_CPUS`, default 32 cores x 1 900 MB; `PREP_RUNTIME`, 180 min). Needs the code, config and `.vd` there (`push`, or a BeeGFS clone of a pushed directory) and the cutout downloaded on the cluster with an old mtime. `DRY_RUN=1` plans it on the login node |
 | `./cluster/nic5.sh solve` | Launch Slurm orchestrator for the four `solve_sector_network_myopic` jobs |
 | `./cluster/nic5.sh stop` | Cancel your Slurm jobs and Snakemake orchestrators |
 | `./cluster/nic5.sh status` | `squeue`, orchestrator log tail |

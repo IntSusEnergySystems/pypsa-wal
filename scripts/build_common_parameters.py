@@ -486,6 +486,67 @@ def units_compatible(csv_unit: str, file_unit: str) -> bool:
     return a is None or b is None or a == b
 
 
+def _absolute_fom(unit: str) -> bool:
+    """An annual cost per unit of capacity (`EUR2025/kW_e/year`), not a %/year share."""
+    u = str(unit).replace(" ", "")
+    return "%" not in u and scale_token(u) is not None and u.endswith(("/year", "/a", "/yr"))
+
+
+def _currency(unit: str) -> str | None:
+    m = re.match(r"\s*(EUR\d{4}|USD\d{4}|EUR|USD)", str(unit))
+    return m.group(1) if m else None
+
+
+def fom_as_percent(
+    targets: dict[tuple[str, ...], Target], patch: Patch
+) -> dict[tuple[str, ...], Target]:
+    """Express absolute FOM targets as %/year of the same technology's investment.
+
+    process_cost_data reads FOM as a percentage of the investment. A master row in
+    `EUR2025/kW_e/year` (the nuclear retrofit of the cabinet mail of 16/10/2026,
+    183 EUR/kW_e/a) carries no MW/kW token clash with `%/year`, so
+    `units_compatible` would let 183 through as 183 %/year. Convert it per horizon
+    with the investment target of the same table, which must be per the same
+    capacity unit and in the same currency.
+    """
+    out = dict(targets)
+    for key, tgt in targets.items():
+        if len(key) != 2 or key[1] != "FOM" or not _absolute_fom(tgt.unit):
+            continue
+        inv = targets.get((key[0], "investment"))
+        if (
+            inv is None
+            or scale_token(inv.unit) != scale_token(tgt.unit)
+            or _currency(inv.unit) != _currency(tgt.unit)
+        ):
+            patch.errors.append(
+                f"cost:{tgt.label} is an absolute annual cost ({tgt.unit!r}); converting it "
+                "to %/year needs an investment target of the same technology in the same "
+                f"unit and currency (found: {inv.unit if inv else 'none'!r})"
+            )
+            del out[key]
+            continue
+        values = {h: 100.0 * v / inv.values[h] for h, v in tgt.values.items()}
+        anchors = {h: 100.0 * v / inv.values[h] for h, v in tgt.anchors.items()}
+        out[key] = Target(
+            key=key,
+            values=values,
+            anchors=anchors,
+            unit="%/year",
+            origin=tgt.origin,
+            year_rule=tgt.year_rule,
+        )
+        patch.notes.append(
+            f"converted: cost:{tgt.label} {tgt.unit} -> %/year of the investment ("
+            + ", ".join(
+                f"{h}: {fmt_value(tgt.values[h])}/{fmt_value(inv.values[h])} = {values[h]:.4g} %"
+                for h in sorted(tgt.anchors)
+            )
+            + ")"
+        )
+    return out
+
+
 def fmt_value(v: float) -> str:
     if float(v).is_integer():
         return str(int(v))
@@ -563,6 +624,7 @@ def patch_costs(df: pd.DataFrame, horizons: tuple[int, ...], dry_run: bool) -> P
     # business in custom_costs.csv, and requiring a row there would make every
     # override fail with "no row for active target".
     targets = {k: t for k, t in targets.items() if k[1] != "discount rate"}
+    targets = fom_as_percent(targets, patch)
     frame = _read_str(COSTS_FILE)
     before = frame.copy()
     patch.rows = len(frame)
@@ -1799,9 +1861,9 @@ def report_patch(patch: Patch, verbose: bool) -> None:
     if verbose:
         for n in patch.notes:
             print(f"      · {n}")
-    elif any(n.startswith("sector counts:") for n in patch.notes):
+    else:
         for n in patch.notes:
-            if n.startswith("sector counts:"):
+            if n.startswith(("sector counts:", "converted:")):
                 print(f"      · {n}")
 
 
