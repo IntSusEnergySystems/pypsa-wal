@@ -41,6 +41,11 @@ Exit 0 healthy, 1 warning, 2 act now — so it drops straight into a monitoring
 loop. `--fix` self-heals the two daemons that wedge (both user services, no sudo,
 desktop survives).
 
+The ssh to the clusters is multiplexed on this machine since 4 Dec 2026 (`~/.ssh/config`,
+backup `~/.ssh/config.bak-2026-12-04`; `nic5.sh` refuses to run without it). After a VPN drop
+or a switch between VPNs, close the stale master before the next command:
+`ssh -O exit nic5; ssh -O exit gwceci`.
+
 **One-time, once per machine** — makes §4 harmless rather than merely diagnosable:
 
 ```bash
@@ -220,30 +225,33 @@ half-written file incomplete and refuses to proceed otherwise).
 
 ## 5. Monitoring a long run from here
 
-Every 30 minutes, four things — and note that **`cluster/probe.sh` does not work
-on a Snakemake-submitted batch** (it reports `0/4` and `STOPPED-PARTIAL` for
-scenarios that have solved networks, because Snakemake names Slurm jobs with
-UUIDs). Until it is fixed, enumerate the scenario list explicitly:
+Every 30 minutes (never more often than every 10: the CÉCI admins complained
+about the number of ssh connections on 3 and 4 Dec 2026, see
+[instructions.md, "SSH connections and polling"](instructions.md#ssh-connections-and-polling--read-before-watching-a-run)),
+four things. The three cluster checks go in **one** ssh. Note that
+**`cluster/probe.sh` does not work on a Snakemake-submitted batch**: it reports
+`0/4` and `STOPPED-PARTIAL` for scenarios that have solved networks, because
+Snakemake names Slurm jobs with UUIDs. Until it is fixed, enumerate the scenario
+list explicitly:
 
 ```bash
-# 1. host
+# 1. host (local, no ssh)
 ./scripts/walloon_scripts/check_host_health.sh
 
-# 2. progress — enumerate scenarios; a glob over results/walloon/* also catches
-#    retired trees (scen_demande_haute, scen_test_2013_6h) and reports them as
-#    this batch's progress
-ssh nic5 'cd /scratch/ulg/thermlab/squoilin/pypsa-wal;
+# 2-4 in ONE ssh: the loop runs on the cluster, not one ssh per scenario.
+ssh nic5 'cd /scratch/ulg/thermlab/squoilin/pypsa-wal
+  # 2. progress: enumerate scenarios. A glob over results/walloon/* also catches
+  #    retired trees (scen_demande_haute, scen_test_2013_6h) and reports them as
+  #    this batch progress
   for s in scen_central scen_taxshift …; do
     printf "%-28s %s/4\n" "$s" "$(ls results/walloon/$s/networks/base_s_adm___20*.nc 2>/dev/null | wc -l)"
-  done'
-
-# 3. failures that --keep-going hides: the queue drains normally and nothing
-#    reports an error until the whole batch finishes
-ssh nic5 'grep -l "Numerical trouble\|INFEASIBLE" \
-  /scratch/.../results/walloon/*/logs/*_solver.log'
-
-# 4. stalls: a solver log that has not moved in >25 min while its job runs.
-#    Exclude scenarios already at 4/4 — a finished scenario also has a static log.
+  done
+  # 3. failures that --keep-going hides: the queue drains normally and nothing
+  #    reports an error until the whole batch finishes
+  grep -l "Numerical trouble\|INFEASIBLE" results/walloon/*/logs/*_solver.log
+  # 4. stalls: a solver log that has not moved in >25 min while its job runs.
+  #    Exclude scenarios already at 4/4: a finished scenario also has a static log.
+  '
 ```
 
 ## 6. Local disk hygiene during a run

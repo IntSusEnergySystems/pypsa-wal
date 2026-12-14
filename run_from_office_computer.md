@@ -122,10 +122,10 @@ Before submitting, look at the free spots (also wrapped by
 `./cluster/nic5.sh status`):
 
 ```bash
-ssh nic5 "sinfo -p batch,hmem -o '%P %a %D %t %C %m'"
-ssh nic5 "squeue -p hmem -h -o '%T' | sort | uniq -c"          # by state
-ssh nic5 "squeue -p hmem -h -o '%u' | sort | uniq -c | sort -rn | head"  # by user
-ssh nic5 "squeue --me --format='%.18i %.10P %.26j %.8T %.10M %R'"
+ssh nic5 "sinfo -p batch,hmem -o '%P %a %D %t %C %m';
+  squeue -p hmem -h -o '%T' | sort | uniq -c;                   # by state
+  squeue -p hmem -h -o '%u' | sort | uniq -c | sort -rn | head; # by user
+  squeue --me --format='%.18i %.10P %.26j %.8T %.10M %R'"
 ```
 
 Reading the queue: a triple-digit PENDING count dominated by **one user**
@@ -157,6 +157,10 @@ migrated**: copy what you still need). `REMOTE=nic6 ./cluster/nic5.sh <command>`
   `~/.ssh/config.bak-2026-10-10`.
 * First connection: the host key was accepted after checking its ED25519 fingerprint against the one in
   `~/llm/env-nic6-ceci.md` (`SHA256:JwI+dSeRS8pq…`).
+* Since 4 Dec 2026 `gwceci` and every CÉCI cluster block also need `ControlMaster auto`,
+  `ControlPath ~/.ssh/cm-%r@%h:%p` and `ControlPersist 10m`; `nic5.sh` refuses to run without them
+  (instructions.md, "SSH connections and polling"). Done on the home computer on 4 Dec. **Check that
+  this machine has them** (`ssh -G nic6 | grep -i '^control'`) before the next run from here.
 
 **One-time cluster setup — what had to change in the scripts (10 Oct):**
 1. `nic5.sh setup` rsynced `envs/environment.yaml` into a directory that does not exist on a fresh
@@ -339,21 +343,26 @@ someone asked for it in chat. (Cursor's background agents on this same
 machine did support unattended follow-up; opencode does not — Sep 2026.)
 Do not rely on "the next probe is armed" assurances; ask `status?` instead.
 
-*Exception (4–5 Oct 2026):* the Claude desktop agent can arm `Monitor` loops that report
-back on their own (a state watcher every 5 min, a probe every ~25 min). They expire after
-~30 min and **die with the session**, so re-arm them, and never treat a silent monitor as a
-healthy run: check `squeue` yourself after any crash (§7.3).
+*Exception (since 4 Oct 2026):* the Claude desktop agent can arm a `Monitor` loop that
+reports back on its own. Loops die with the session, so re-arm after a crash, and never
+treat a silent monitor as a healthy run: check `squeue` yourself after any crash (§7.3).
 
-Each `status?` collects the same four signals:
+**Since 4 Dec 2026, how often:** the CÉCI admins complained twice about the number of ssh
+connections, which came from these loops (a 5-minute state watcher plus a 25-minute probe,
+each check several separate ssh calls). Run **one** loop per run, **at most one check
+every 10 min, and normally every 30**, with **one ssh per cluster per check**, over the
+multiplexed connection that `~/.ssh/config` now sets up. Full rules:
+[instructions.md, "SSH connections and polling"](instructions.md#ssh-connections-and-polling--read-before-watching-a-run).
+
+Each `status?` collects the same four signals in **one** ssh:
 
 ```bash
 # queue + orchestrator
 ./cluster/nic5.sh status
-# or directly:
-ssh nic5 "squeue --me --format='%.18i %.10P %.26j %.8T %.10M %R'"
-ssh nic5 "tail -5 /scratch/ulg/thermlab/squoilin/pypsa-wal/cluster/logs/orchestrate.log"
-# live solve progress (job id from the orchestrator log):
-ssh nic5 "tail -5 /scratch/users/s/q/squoilin/pypsa-wal/.snakemake/slurm_logs/rule_solve_sector_network_myopic/<run>_adm___<year>/<jobid>.log"
+# or directly, one ssh for everything (job id from the orchestrator log):
+ssh nic5 "squeue --me --format='%.18i %.10P %.26j %.8T %.10M %R';
+  tail -5 /scratch/ulg/thermlab/squoilin/pypsa-wal/cluster/logs/orchestrate.log;
+  tail -5 /scratch/users/s/q/squoilin/pypsa-wal/.snakemake/slurm_logs/rule_solve_sector_network_myopic/<run>_adm___<year>/<jobid>.log"
 ```
 
 What “healthy” looks like per horizon (~1 h each, ~4.5 h chain):
@@ -545,7 +554,8 @@ On 5 Oct a publication driver kept there silently did nothing after the crash
    `ssh nic5 "squeue --me -h; ps -u \$USER -o pid,etime,cmd | grep snakemake | grep -v grep"`.
 4. Check the last marker of each driver in `cluster/logs/*.out` and re-run only the missing
    steps. `postprocess` and `extract` are idempotent; `upload` overwrites the same S3 keys.
-5. Re-arm the monitors (they have no memory of the previous session).
+5. Re-arm **one** monitor at the §5 interval (they have no memory of the previous session).
+   Do not arm a new one next to a loop that survived.
 
 ### 7.4 Verifying an interrupted publication
 

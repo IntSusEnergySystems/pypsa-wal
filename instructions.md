@@ -956,6 +956,11 @@ one unambiguous final marker, e.g.
 (ends with `ALL_PHASES_DONE`); then a single `tail -f` is enough and there is
 nothing to poll.
 
+A watcher of a **cluster** job has one more constraint: every check goes through
+the CÉCI gateway. See
+[SSH connections and polling](#ssh-connections-and-polling--read-before-watching-a-run):
+use multiplexed ssh, at most one check every 10 minutes, and one ssh per check.
+
 ### Logs
 
 | Location | Contents |
@@ -1036,12 +1041,83 @@ Unlike pypsa-eur_negawatt, cluster commands do not take `<scenario>` or
 variables, as described
 [above](#scenarios).
 
+### SSH connections and polling — read before watching a run
+
+The CÉCI administrators asked twice (3 and 4 December 2026) for far fewer ssh
+connections from this account. The log of the `gwceci.uliege.be` gateway showed a
+new connection about every minute, with bursts of four to eight within a few
+seconds. They came from agents' polling loops: every `status`, `squeue`, `tail`,
+`rsync` or `scp` was a new ssh, and each one to NIC5 or NIC6 is also a second login
+on the gateway (`ProxyJump gwceci`). These rules apply to every person, script and
+agent that reaches the clusters from this repo.
+
+**1. Every connection is multiplexed.** `~/.ssh/config` has, in the `gwceci`
+section and in the CÉCI cluster section (nic5, nic6 and the other CÉCI clusters):
+
+```
+    ControlMaster auto
+    ControlPath ~/.ssh/cm-%r@%h:%p
+    ControlPersist 10m
+    ServerAliveInterval 60
+    ServerAliveCountMax 3
+```
+
+The first ssh to a host opens a master connection. Every later ssh, rsync or scp
+to that host goes through the master's local socket
+(`~/.ssh/cm-squoilin@nic5.uliege.be:22`) instead of opening a new connection,
+and the master stays open 10 minutes after the last session closes. The NIC5 and
+NIC6 masters reach the cluster through the gateway's master, so one gateway
+connection serves both. With `ServerAlive*`, a master whose VPN dropped dies
+within about 3 minutes instead of hanging every command queued behind it.
+
+```bash
+ssh -G nic5 | grep -i '^control'   # controlmaster auto, controlpath ..., controlpersist 600
+ssh -O check nic5                  # "Master running (pid=...)" once a first connection was made
+ls ~/.ssh/cm-*                     # the masters' sockets
+ssh -O exit nic5                   # close a stale master (after a VPN drop, before switching VPN)
+```
+
+The scripts refuse to reach a cluster without multiplexing. `require_mux` in
+[`cluster/config.sh`](cluster/config.sh) reads `ssh -G $REMOTE`, which resolves
+the config without connecting. It stops every `nic5.sh` command that reaches the
+cluster, and `probe.sh`, with an explanation unless the output shows
+`controlmaster auto` and a `ControlPersist`. On a new machine, add the lines above
+before the first `nic5.sh` command.
+
+**2. Poll rarely, once per run, one ssh per poll.** Multiplexing removes the new
+connections, but each poll still runs commands on the login node. So:
+
+- **Check a running solve at most every 10 minutes, and normally every 30.** A
+  1h-resolution chain takes hours (about 1 h per horizon), so faster polling learns
+  nothing. `./cluster/nic5.sh wait` checks once every 10 min (`WAIT_POLL`, default
+  600 s) with one ssh for all orchestrators. Before 4 Dec 2026 it ran one ssh per
+  orchestrator every 60 s.
+- **The agent's heartbeat between messages runs every 30 minutes**: one
+  `./cluster/probe.sh`, or one ssh per cluster that brings back everything (queue,
+  orchestrator tail, solver progress). The October 2026 pattern of a 5-minute state
+  watcher plus a 25-minute probe is retired.
+- **Use one loop per run.** Never run two watchers on the same run, or one watcher
+  per scenario. Watch a batch split between NIC5 and NIC6 with one loop that makes
+  one ssh per cluster per cycle.
+- **Put several commands for one cluster in one ssh**:
+  `ssh nic5 'squeue --me; tail -5 .../orchestrate.log; tail -3 .../*_solver.log'`,
+  not one ssh each. A loop over scenarios runs on the remote side, inside that one
+  ssh (see `run_from_home_computer.md` §5).
+- **Learn of a completion once, at the end.** Let `nic5.sh wait`, `sbatch --wait`
+  or a Slurm dependency (`--dependency=afterany:<job>`) block, rather than a tight
+  loop. `pull` once when the run is over, never repeated partial pulls during it.
+- **When a check cannot connect** (VPN down, busy login node), wait for the next
+  cycle. Never retry in a loop: every attempt that reaches the gateway is a
+  connection, even a failed one.
+
 ### One-time setup
 
 1. Edit [`cluster/config.sh`](cluster/config.sh): set `REMOTE` (SSH alias),
    `REMOTE_DIR` (scratch path, e.g. `$GLOBALSCRATCH/pypsa-wal`), and review
    Slurm partition/memory defaults.
-2. Ensure VPN/SSH access to NIC5 works: `ssh nic5 hostname`.
+2. Ensure VPN/SSH access to NIC5 works and is multiplexed: `ssh nic5 hostname`,
+   then `ssh -O check nic5` should report a running master (see
+   [SSH connections and polling](#ssh-connections-and-polling--read-before-watching-a-run)).
 3. Install the environment on the cluster:
 
    ```bash
@@ -1067,8 +1143,8 @@ Or step by step:
 | `REMOTE=nic6 ./cluster/nic5.sh prepare-remote` | **On the cluster** (NIC6): the same targets as `prepare`, built by Snakemake inside ONE Slurm job on a compute node (`PREP_CPUS`, default 32 cores x 1 900 MB; `PREP_RUNTIME`, 180 min). Needs the code, config and `.vd` there (`push`, or a BeeGFS clone of a pushed directory) and the cutout downloaded on the cluster with an old mtime. `DRY_RUN=1` plans it on the login node |
 | `./cluster/nic5.sh solve` | Launch Slurm orchestrator for the four `solve_sector_network_myopic` jobs |
 | `./cluster/nic5.sh stop` | Cancel your Slurm jobs and Snakemake orchestrators |
-| `./cluster/nic5.sh status` | `squeue`, orchestrator log tail |
-| `./cluster/nic5.sh wait` | Block until the orchestrator finishes |
+| `./cluster/nic5.sh status` | `squeue`, orchestrator log tail. A one-shot check, not something to loop on |
+| `./cluster/nic5.sh wait` | Block until the orchestrator finishes: one ssh every 10 min (`WAIT_POLL=600`) |
 | `./cluster/nic5.sh pull` | `rsync` solved `results/` and cluster logs back |
 | `./cluster/nic5.sh postprocess` | **Local**: `--touch` solve outputs, rebuild summary CSVs and `costs.svg`, upload to S3 (test) |
 | `./cluster/nic5.sh upload` | Publish `results/` to Intervectoriel S3 (`test/` by default) |

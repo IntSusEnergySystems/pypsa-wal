@@ -438,38 +438,41 @@ cmd_status() {
     local _ job_pid
     while read -r _ job_pid; do
         echo
-        if rssh "kill -0 $job_pid" 2>/dev/null; then
-            msg "--- orchestrator (pid $job_pid: RUNNING) ---"
-        else
-            msg "--- orchestrator (pid $job_pid: finished) ---"
-        fi
-        rssh "grep -vE 'Lmod|Try: |module\(s\)|Python/3.7.4' '$REMOTE_DIR/cluster/logs/orchestrate.log' 2>/dev/null | tail -n 12 || echo '(no log yet)'"
+        msg "--- orchestrator (pid $job_pid) ---"
+        # One ssh for the state and the log tail (was two).
+        rssh "if kill -0 $job_pid 2>/dev/null; then echo '    state: RUNNING'; else echo '    state: finished'; fi; grep -vE 'Lmod|Try: |module\(s\)|Python/3.7.4' '$REMOTE_DIR/cluster/logs/orchestrate.log' 2>/dev/null | tail -n 12 || echo '(no log yet)'" < /dev/null
     done < "$JOBFILE"
 }
 
 cmd_wait() {
     [ -f "$JOBFILE" ] || die "no orchestrators recorded ($JOBFILE missing)"
-    msg "Waiting for orchestrators to finish..."
-    local _ job_pid
+    # CÉCI asked for far fewer ssh connections (3-4 Dec 2026): ONE ssh per poll
+    # for all orchestrators, every WAIT_POLL seconds (default 600; a solve chain
+    # is hours long, so 10 min of latency before `pull` costs nothing). Was one
+    # ssh per orchestrator every 60 s.
+    local poll="${WAIT_POLL:-600}" pids out alive
+    pids=$(awk '$2 ~ /^[0-9]+$/ {printf "%s ", $2}' "$JOBFILE")
+    [ -n "$pids" ] || die "no orchestrator pid in $JOBFILE"
+    msg "Waiting for orchestrator(s) $pids on $REMOTE (one check every ${poll} s)..."
     while true; do
-        local alive=0
-        while read -r _ job_pid; do
-            rssh "kill -0 $job_pid" 2>/dev/null && alive=$((alive+1))
-        done < "$JOBFILE"
-        [ "$alive" -eq 0 ] && break
+        if out=$(rssh "n=0; for p in $pids; do kill -0 \$p 2>/dev/null && n=\$((n+1)); done; echo ALIVE=\$n" < /dev/null 2>/dev/null) \
+           && [[ "$out" == *ALIVE=* ]]; then
+            alive=${out##*ALIVE=}
+            [ "$alive" = 0 ] && break
+        else
+            alive="?"   # ssh failed (VPN blip, busy login node): never read as "finished"
+        fi
         printf '\r[nic5] %s orchestrator(s) still running... %s' "$alive" "$(date +%H:%M:%S)"
-        sleep 60
+        sleep "$poll"
     done
     printf '\n'
-    if rssh "grep -qE 'steps \(100%\) done' '$REMOTE_DIR/cluster/logs/orchestrate.log'" 2>/dev/null; then
-        msg "Orchestrator: OK"
-    elif rssh "grep -q 'WorkflowError' '$REMOTE_DIR/cluster/logs/orchestrate.log'" 2>/dev/null; then
-        warn "Orchestrator: FAILED (cluster/logs/orchestrate.log)"
-    elif rssh "grep -qE 'Nothing to be done|Complete log' '$REMOTE_DIR/cluster/logs/orchestrate.log'" 2>/dev/null; then
-        msg "Orchestrator: OK"
-    else
-        warn "Orchestrator: CHECK LOG (cluster/logs/orchestrate.log) — may have errors"
-    fi
+    local log="$REMOTE_DIR/cluster/logs/orchestrate.log" verdict
+    verdict=$(rssh "if grep -qE 'steps \(100%\) done' '$log'; then echo OK; elif grep -q 'WorkflowError' '$log'; then echo FAILED; elif grep -qE 'Nothing to be done|Complete log' '$log'; then echo OK; else echo CHECK; fi" < /dev/null 2>/dev/null | tail -n 1)
+    case "$verdict" in
+        OK)     msg "Orchestrator: OK";;
+        FAILED) warn "Orchestrator: FAILED (cluster/logs/orchestrate.log)";;
+        *)      warn "Orchestrator: CHECK LOG (cluster/logs/orchestrate.log) — may have errors";;
+    esac
 }
 
 cmd_pull() {
@@ -644,6 +647,11 @@ cmd_run() {
 }
 
 cmd_shell() { ssh $SSH_OPTS -t "$REMOTE" "cd '$REMOTE_DIR'; exec bash -l"; }
+
+# Commands that reach the cluster need a multiplexed ssh (config.sh, require_mux).
+case "${1:-}" in
+    setup|prepare-remote|push|solve|stop|status|wait|pull|run|shell) require_mux || exit 1;;
+esac
 
 case "${1:-}" in
     setup)       shift; cmd_setup "$@";;

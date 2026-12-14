@@ -47,6 +47,7 @@ bad()  { printf '\033[1;31m[probe] STALLED:\033[0m %s\n' "$*"; }
 
 # shellcheck disable=SC2086
 rssh() { ssh $SSH_OPTS -o ConnectTimeout=15 -o BatchMode=yes "$REMOTE" "$@"; }
+require_mux || exit 1   # config.sh: one multiplexed connection (CÉCI request, Dec 2026)
 
 NOW=$(date +%s)
 STAMP=$(date '+%Y-%m-%d %H:%M:%S')

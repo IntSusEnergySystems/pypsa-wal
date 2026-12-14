@@ -49,6 +49,26 @@ GUROBI_MODULE="${GUROBI_MODULE:-}"
 # "No xauth data" warnings without loading modules or setting up xauth.
 SSH_OPTS="${SSH_OPTS:--o ForwardX11=no}"
 
+# Every ssh/rsync to a CÉCI cluster reuses one multiplexed connection: the CÉCI
+# admins asked twice (3-4 Dec 2026) for far fewer connections through gwceci.
+# The scripts refuse to reach a cluster unless ~/.ssh/config gives $REMOTE
+#     ControlMaster auto / ControlPath ~/.ssh/cm-%r@%h:%p / ControlPersist 10m
+# (instructions.md, "SSH connections and polling"). `ssh -G` only resolves the
+# config: it opens no connection. Usage: `require_mux [host] || exit 1`.
+require_mux() {
+    local host="${1:-$REMOTE}" cfg
+    # shellcheck disable=SC2086
+    cfg=$(ssh -G $SSH_OPTS "$host" 2>/dev/null)
+    if ! grep -qiE '^controlmaster (auto|yes)$' <<< "$cfg" \
+       || grep -qiE '^controlpersist (no|false)$' <<< "$cfg"; then
+        printf '\033[1;31m[cluster] ERROR:\033[0m ssh to %s is not multiplexed.\n' "$host" >&2
+        printf '  Add to its Host section in ~/.ssh/config (and to gwceci):\n' >&2
+        printf '      ControlMaster auto\n      ControlPath ~/.ssh/cm-%%r@%%h:%%p\n      ControlPersist 10m\n' >&2
+        printf '  The CÉCI admins asked for fewer ssh connections (Dec 2026); see instructions.md.\n' >&2
+        return 1
+    fi
+}
+
 # --- conda environment on the cluster ----------------------------------------
 # Same environment name/spec as pypsa-eur_negawatt (envs/environment.yaml here
 # is a looser, subset specification -- see instructions.md "Environment setup").
