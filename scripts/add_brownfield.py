@@ -37,6 +37,7 @@ from scripts.walloon_scripts.sequestration_bounds import (
     apply_sequestration_fleet_cap,
 )
 from scripts.walloon_scripts.set_NTCs import apply_ntc_floors
+from scripts.walloon_scripts import belgian_zones
 from scripts.walloon_scripts.network_calibration import (
     apply_transmission_cost_overrides,
     read_transmission_cost_overrides,
@@ -593,5 +594,18 @@ if __name__ == "__main__":
 
     if factor != "opt" and float(factor) == 1.0:
         disable_grid_expansion_if_limit_hit(n)
+
+    if belgian_zones.enabled(snakemake.config):
+        # Multinodal Belgium, phase 2 for this horizon's new regional assets
+        # (the earlier vintages arrived zonal from n_p). After set_transmission_limit,
+        # which re-costed the zone lines, so the committed-grid factor applies once.
+        _zcfg = belgian_zones.zones_config(snakemake.config)
+        belgian_zones.carry_forward_transformers(n, n_p)
+        belgian_zones.place_regional_assets(
+            n,
+            belgian_zones.load_zone_data(belgian_zones.zone_files(snakemake.input, _zcfg)),
+            _zcfg,
+            planning_horizon,
+        )
 
     n.export_to_netcdf(snakemake.output[0])

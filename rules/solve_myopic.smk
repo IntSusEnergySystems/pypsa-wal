@@ -22,6 +22,7 @@ rule add_existing_baseyear:
             "electricity", "baseyear_reconcile_forced_build"
         ),
     input:
+        unpack(input_belgian_zones),
         network=resources(
             "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
         ),
@@ -89,6 +90,7 @@ rule add_brownfield:
         transmission_limit=config_provider("electricity", "transmission_limit_myopic"),
         conventional=config_provider("conventional"),
     input:
+        unpack(input_belgian_zones),
         unpack(input_profile_tech_brownfield),
         costs=resources("costs_{planning_horizons}_processed.csv"),
         walloon_potentials=config_provider("electricity", "walloon_potentials"),
@@ -136,6 +138,7 @@ rule solve_sector_network_myopic:
         custom_extra_functionality=input_custom_extra_functionality,
         sector=config_provider("sector"),
     input:
+        unpack(input_belgian_zones),
         network=resources(
             "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_brownfield.nc"
         ),

@@ -1,0 +1,10 @@
+# Overlay for the first multinodal-Belgium test batch (14 Dec 2026), merged
+# after config/config.walloon.yaml:
+#   CONFIGFILE="config/config.walloon.yaml config/config.walloon_zones_test.yaml"
+# It only narrows run.name to the zonal prototype and its three-region
+# reference, solved with the same code. Log:
+# docs/logs/2026-12-14_belgian_zones_prototype.md.
+run:
+  name:
+  - scen_central_zones   # BEWAL and BEVLG split into 5 + 5 zones (walloon_zones)
+  - scen_central         # three-region reference, same code vintage

@@ -1,0 +1,8 @@
+# Overlay for the second multinodal-Belgium test (14 Dec 2026): the zonal
+# prototype with the 150/70 kV corridors between zones. Merged after
+# config/config.walloon.yaml; solved in its own NIC6 directory
+# (/scratch/ulg/thermlab/squoilin/pypsa-wal-zones-hv). Log:
+# docs/logs/2026-12-14_belgian_zones_prototype.md.
+run:
+  name:
+  - scen_central_zones_hv

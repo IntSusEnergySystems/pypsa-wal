@@ -35,6 +35,7 @@ from scripts.add_electricity import sanitize_carriers
 from scripts.build_energy_totals import cartesian
 from scripts.definitions.heat_system import HeatSystem
 from scripts.prepare_sector_network import cluster_heat_buses, define_spatial
+from scripts.walloon_scripts import belgian_zones
 
 
 logger = logging.getLogger(__name__)
@@ -1038,4 +1039,16 @@ if __name__ == "__main__":
         or {},
         baseyear=int(baseyear),
     )
+    if belgian_zones.enabled(snakemake.config):
+        # Multinodal Belgium, phase 2: the existing fleet and this horizon's
+        # VRE go from the regional buses to their zones, after every regional
+        # adjustment above has addressed them by their regional names.
+        _zcfg = belgian_zones.zones_config(snakemake.config)
+        belgian_zones.place_regional_assets(
+            n,
+            belgian_zones.load_zone_data(belgian_zones.zone_files(snakemake.input, _zcfg)),
+            _zcfg,
+            int(baseyear),
+            grouping_years=grouping_years_power,
+        )
     n.export_to_netcdf(snakemake.output[0])

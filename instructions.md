@@ -39,7 +39,7 @@ the run finished; section 11 says whether it is right.
 | Run name (`RDIR`) | `walloon/<scenario>/` — `run.prefix: walloon` plus one entry of `run.name` (default `scen_demande_haute`) |
 | Foresight | Myopic (2025 → 2030 → 2040 → 2050) |
 | Countries | BE, FR, GB, NL, DE, LU |
-| Spatial clustering | Custom 3-node Belgium (`adm` + `custom_busmap_BE`); finer grid planned in [`docs/transmission-granularity-plan.md`](docs/transmission-granularity-plan.md) |
+| Spatial clustering | Custom 3-node Belgium (`adm` + `custom_busmap_BE`); finer grid planned in [`docs/transmission-granularity-plan.md`](docs/transmission-granularity-plan.md). Prototype of the zonal split (11 Walloon + 5 Flemish electricity zones, hub-and-spoke, off by default): `walloon_zones` block, scenario `scen_central_z11` (the first 5-zone cut: `scen_central_zones`), [`docs/logs/2026-12-14_belgian_zones_prototype.md`](docs/logs/2026-12-14_belgian_zones_prototype.md) |
 | Temporal resolution | `clustering.temporal.resolution_sector: 1h`. Expensive with option B′ on; 6h is the usual testing value — see [Reducing runtime for testing](#reducing-runtime-for-testing). |
 | Weather year | **2010** (`atlite.default_cutout: europe-2010-sarah3-era5`) |
 | Solver | Gurobi (`gurobi-default`) |

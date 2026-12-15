@@ -1,0 +1,7 @@
+# Overlay for the 11-zone multinodal-Belgium test (14 Dec 2026), merged after
+# config/config.walloon.yaml; solved in /scratch/ulg/thermlab/squoilin/pypsa-wal-zones
+# next to the scen_central reference of the first test. Log:
+# docs/logs/2026-12-14_belgian_zones_prototype.md §12.
+run:
+  name:
+  - scen_central_z11

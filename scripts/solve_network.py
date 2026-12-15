@@ -2364,6 +2364,11 @@ def extra_functionality(
         # add co2 constraint for each country
         add_co2price_country(n,co2_price_countries,nyears)
 
+    if config.get("walloon_zones", {}).get("enable"):
+        from scripts.walloon_scripts.belgian_zones import add_zone_constraints
+
+        add_zone_constraints(n, snapshots, config, planning_horizons)
+
     if n.params.custom_extra_functionality:
         source_path = n.params.custom_extra_functionality
         assert os.path.exists(source_path), f"{source_path} does not exist"

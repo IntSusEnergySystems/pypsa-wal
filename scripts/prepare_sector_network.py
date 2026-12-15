@@ -49,6 +49,7 @@ from scripts.walloon_scripts.nuclear_helper_overnight import add_BEWAL_nuclear
 from scripts.walloon_scripts.nuclear_helper import apply_nuclear_inflexibility
 from scripts.walloon_scripts.BEWAL_potentials_overnight import update_BEWAL_potentials
 from scripts.walloon_scripts.set_NTCs import apply_ntc_floors, apply_ntc_limits
+from scripts.walloon_scripts import belgian_zones
 from scripts.walloon_scripts.ptes_bounds import ptes_store_e_nom_max
 from scripts.walloon_scripts.power_plant_cc import disable_power_plant_cc
 from scripts.walloon_scripts.network_calibration import (
@@ -7633,6 +7634,23 @@ if __name__ == "__main__":
         apply_ntc_limits(n, snakemake.input.ntc_csv)
         apply_ntc_floors(
             n, snakemake.input.ntc_floors, investment_year
+        )
+    if belgian_zones.enabled(snakemake.config):
+        # Multinodal Belgium, phase 1: zone buses, transformers, hub links and
+        # zone lines (scripts/walloon_scripts/belgian_zones.py). The border
+        # NTC ceilings are re-applied to the zone ties; the intra-Belgian
+        # region-pair rows no longer find a line and are left out.
+        _zcfg = belgian_zones.zones_config(snakemake.config)
+        belgian_zones.add_zone_grid(
+            n,
+            belgian_zones.load_zone_data(belgian_zones.zone_files(snakemake.input, _zcfg)),
+            _zcfg,
+            int(investment_year),
+            ntc_csv=(
+                snakemake.input.ntc_csv
+                if snakemake.config["electricity"].get("apply_ntc_constraints", False)
+                else None
+            ),
         )
     if foresight == "overnight":
      add_BEWAL_nuclear(

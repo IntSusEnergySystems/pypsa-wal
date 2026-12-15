@@ -1769,6 +1769,7 @@ rule prepare_sector_network:
             "sector", "district_heating", "temperature_limited_stores"
         ),
     input:
+        unpack(input_belgian_zones),
         unpack(input_profile_offwind),
         unpack(input_heat_source_power),
         **rules.cluster_gas_network.output,

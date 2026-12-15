@@ -1,0 +1,264 @@
+# SPDX-FileCopyrightText: Contributors to PyPSA-Wal
+#
+# SPDX-License-Identifier: MIT
+"""Guards for the multinodal-Belgium split (`walloon_zones`).
+
+On a toy network with the three Belgian regional buses and their neighbours,
+the split must
+
+1. conserve every regional total it redistributes (existing VRE, potential
+   headroom, thermal and nuclear capacity), so that a zonal run differs from a
+   three-region run only through the grid;
+2. leave nothing sited on a regional hub and no component pointing at a bus
+   that does not exist;
+3. keep the names that the regional Walloon logic addresses (nuclear, thermal
+   fleets, DC links) — that logic runs before the split in every horizon;
+4. reproduce the regional border capacity when the NTC ceilings are applied to
+   the zone ties;
+5. encode the hub key in the hub-link capacities, which is what the solve-time
+   share constraint reads;
+6. build the three kinds of zones of the 11-zone zoning (two levels joined by a
+   PyPSA Transformer, one EHV bus, HV only) and reach HV-only zones through the
+   150/70 kV corridors.
+
+The zone data are the committed CSV files of data/walloon/grid_be/<zoning>/.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pypsa
+import pytest
+
+from scripts.walloon_scripts import belgian_zones as bz
+
+REGIONS = {"BEWAL": (5.39, 50.38), "BEVLG": (4.37, 51.13), "BEBRU": (4.23, 50.82)}
+NEIGHBOURS = {"FR": (3.1, 47.1), "NL": (5.33, 52.31), "LU": (6.06, 49.68), "DE": (9.2, 51.1), "GB": (-2.0, 53.3)}
+
+
+def toy_network() -> pypsa.Network:
+    n = pypsa.Network()
+    n.set_snapshots(pd.date_range("2025-01-01", periods=4, freq="h"))
+    for b, (x, y) in {**REGIONS, **NEIGHBOURS}.items():
+        n.add("Bus", b, x=x, y=y, carrier="AC", v_nom=380.0, country=b[:2], location=b)
+    n.add("Bus", "EU uranium", carrier="uranium", location="EU")
+    lines = [("BEVLG", "BEWAL", 5094.0), ("BEBRU", "BEWAL", 3396.0), ("BEBRU", "BEVLG", 3396.0),
+             ("BEVLG", "FR", 2639.0), ("BEWAL", "FR", 2433.0), ("BEVLG", "NL", 4857.0), ("BEWAL", "LU", 343.0),
+             ("FR", "DE", 5000.0)]
+    for i, (a, b, s) in enumerate(lines):
+        n.add("Line", str(i), bus0=a, bus1=b, s_nom=s, s_nom_min=s, s_nom_extendable=True, x=10.0, r=1.0,
+              length=100.0, capital_cost=2300.0, s_max_pu=0.7, num_parallel=1.0, carrier="AC")
+    for region, wind, ext_max in (("BEWAL", 1500.0, 6500.0), ("BEVLG", 900.0, 4250.0)):
+        p = pd.Series(0.3, index=n.snapshots)
+        n.add("Generator", f"{region} 0 onwind-2015", bus=region, carrier="onwind", p_nom=wind, p_max_pu=p, build_year=2015, lifetime=25)
+        n.add("Generator", f"{region} 0 onwind-2025", bus=region, carrier="onwind", p_nom_extendable=True,
+              p_nom_max=ext_max, p_nom_min=100.0, p_max_pu=p, build_year=2025, lifetime=25, capital_cost=1e5)
+        n.add("Generator", f"{region} 0 solar-2025", bus=region, carrier="solar", p_nom_extendable=True,
+              p_nom_max=1000.0, p_max_pu=p * 0.5, build_year=2025, lifetime=25, capital_cost=5e4)
+    n.add("Generator", "BEVLG 0 offwind-ac-2025", bus="BEVLG", carrier="offwind-ac", p_nom=2262.0)
+    n.add("Generator", "BEWAL ror", bus="BEWAL", carrier="ror", p_nom=113.0)
+    n.add("StorageUnit", "BEWAL PHS", bus="BEWAL", carrier="PHS", p_nom=1310.0, max_hours=5.0)
+    n.add("Link", "BEWAL nuclear-1985", bus0="EU uranium", bus1="BEWAL", carrier="nuclear", p_nom=3000.0, efficiency=0.33, build_year=1985)
+    n.add("Link", "BEWAL CCGT-1995", bus0="BEWAL", bus1="BEWAL", carrier="CCGT", p_nom=800.0, efficiency=0.58, build_year=1995)
+    n.add("Link", "BEWAL CCGT-2025", bus0="BEWAL", bus1="BEWAL", carrier="CCGT", p_nom_extendable=True, efficiency=0.6, build_year=2025)
+    n.add("Link", "ALEGrO", bus0="BEWAL", bus1="DE", carrier="DC", p_nom=1000.0)
+    n.add("Link", "ALEGrO-reversed", bus0="DE", bus1="BEWAL", carrier="DC", p_nom=1000.0)
+    n.add("Link", "Nemo", bus0="GB", bus1="BEVLG", carrier="DC", p_nom=1000.0)
+    n.links["reversed"] = n.links.index.str.endswith("-reversed")
+    return n
+
+
+def split_network(extra: dict | None = None, year: int = 2025, grouping_years=(1990, 1995, 2000, 2025)):
+    cfg = bz.zones_config({"walloon_zones": {"enable": True, **(extra or {})}})
+    data = bz.load_zone_data(bz.zone_files(None, cfg))
+    n = toy_network()
+    bz.add_zone_grid(n, data, cfg, year, ntc_csv=f"data/walloon/ntc_{year}.csv")
+    bz.place_regional_assets(n, data, cfg, year, grouping_years=list(grouping_years) if grouping_years else None)
+    return n, data, cfg
+
+
+@pytest.fixture(scope="module")
+def split():
+    before = toy_network()
+    n, data, cfg = split_network()
+    return before, n, data, cfg
+
+
+def by_location(n, c, attr, carriers):
+    df = n.components[c].static
+    df = df[df.carrier.isin(carriers)]
+    col = "bus1" if c == "Link" else "bus"
+    return df[attr].groupby(df[col].map(n.buses.location)).sum()
+
+
+def test_totals_conserved(split):
+    before, n, *_ = split
+    for c, attr, carriers in (
+        ("Generator", "p_nom", ["onwind", "solar", "ror", "offwind-ac"]),
+        ("Generator", "p_nom_min", ["onwind", "solar"]),
+        ("Link", "p_nom", ["nuclear", "CCGT"]),
+        ("StorageUnit", "p_nom", ["PHS"]),
+    ):
+        pd.testing.assert_series_equal(
+            by_location(before, c, attr, carriers), by_location(n, c, attr, carriers), check_names=False
+        )
+    for region, total in (("BEWAL", 6500.0), ("BEVLG", 4250.0)):
+        g = n.generators[(n.generators.carrier == "onwind") & (n.generators.bus.map(n.buses.location) == region)]
+        assert np.isclose(g.loc[g.p_nom_extendable, "p_nom_max"].sum() - g.loc[~g.p_nom_extendable, "p_nom"].sum(),
+                          total - before.generators.at[f"{region} 0 onwind-2015", "p_nom"])
+
+
+def test_nothing_sited_on_hubs_and_no_dangling_bus(split):
+    _, n, *_ = split
+    for region in ("BEWAL", "BEVLG"):
+        assert n.generators[n.generators.bus == region].empty
+        assert n.storage_units[n.storage_units.bus == region].empty
+        assert n.lines[(n.lines.bus0 == region) | (n.lines.bus1 == region)].empty
+    for c in ("Generator", "StorageUnit", "Line", "Link", "Transformer"):
+        df = n.components[c].static
+        for col in [x for x in df.columns if x == "bus" or (x.startswith("bus") and x[3:].isdigit())]:
+            used = df[col][df[col].fillna("") != ""]
+            assert used.isin(n.buses.index).all(), (c, col, used[~used.isin(n.buses.index)].unique())
+
+
+def test_sites_and_names(split):
+    _, n, *_ = split
+    assert n.links.at["BEWAL nuclear-1985", "bus1"] == "BEWAL_HUW"  # Tihange
+    assert n.links.at["BEWAL CCGT-1995", "bus1"] == "BEWAL_LGE"  # Seraing
+    assert n.links.at["BEWAL CCGT-2025", "bus1"] == "BEWAL"  # new thermal stays on the hub
+    assert n.links.at["ALEGrO", "bus0"] == "BEWAL_LGE"  # Lixhe
+    assert n.links.at["ALEGrO-reversed", "bus1"] == "BEWAL_LGE"
+    assert n.links.at["Nemo", "bus1"] == "BEVLG_WVL"  # Gezelle
+    assert n.generators.at["BEVLG 0 offwind-ac-2025", "bus"] == "BEVLG_WVL"
+    assert n.storage_units.at["BEWAL PHS", "bus"] == "BEWAL_VER"  # Coo
+    assert n.links.reversed.dtype == bool
+
+
+def test_border_capacity_is_the_ntc(split):
+    from scripts.walloon_scripts.set_NTCs import read_ntc_pairs
+
+    _, n, *_ = split
+    ntc = read_ntc_pairs("data/walloon/ntc_2025.csv")
+    for country, iso3 in (("FR", "FRA"), ("NL", "NLD"), ("LU", "LUX")):
+        ties = n.lines[n.lines.index.str.startswith("BEZ ") & ((n.lines.bus0 == country) | (n.lines.bus1 == country))]
+        usable = (ties.s_nom * ties.s_max_pu).sum()
+        assert np.isclose(usable, ntc[tuple(sorted(["BEL", iso3]))], rtol=1e-6), country
+
+
+def test_hub_key_in_capacity(split):
+    _, n, data, cfg = split
+    hubs = n.links[n.links.carrier == bz.HUB_CARRIER]
+    for region, grp in hubs.groupby("bus0"):
+        share = grp.p_nom / grp.p_nom.sum()
+        key = data.keys.loc[[l.split(" hub ")[1] for l in grp.index], cfg["hub_key"]]
+        assert np.allclose(share.values, (key / key.sum()).values)
+        assert grp.p_nom.min() > 500.0  # never binding in practice
+
+
+def test_three_kinds_of_zones(split):
+    _, n, data, _ = split
+    # two levels joined by a PyPSA Transformer
+    assert "BEWAL_CHA" in n.buses.index and "BEWAL_CHA HV" in n.buses.index
+    t = n.transformers.loc["BEWAL_CHA EHV-HV"]
+    assert (t.bus0, t.bus1) == ("BEWAL_CHA", "BEWAL_CHA HV") and t.s_nom_extendable
+    assert np.isclose(t.s_nom_min, data.mva("BEWAL_CHA"))
+    # one EHV bus (no transformer data)
+    assert "BEVLG_LIM" in n.buses.index and "BEVLG_LIM HV" not in n.buses.index
+    # HV only, reached through the 150/70 kV corridors
+    for z in ("BEWAL_HOW", "BEWAL_MSL", "BEWAL_BWA"):
+        assert z not in n.buses.index and f"{z} HV" in n.buses.index
+        hv = n.lines[n.lines.index.str.startswith("BEZHV ") & ((n.lines.bus0 == f"{z} HV") | (n.lines.bus1 == f"{z} HV"))]
+        assert len(hv) >= 2, z
+    hv = n.lines[n.lines.index.str.startswith("BEZHV ")]
+    assert not hv.s_nom_extendable.any()
+    assert "BEBRU" not in set(hv.bus0) | set(hv.bus1)
+
+
+def test_hv_only_zones_need_corridors():
+    with pytest.raises(ValueError, match="150/70 kV corridors"):
+        split_network({"hv_lines": False})
+    n, _, _ = split_network({"zoning": "z5", "hv_lines": False, "hub_key": "load"})
+    assert not n.lines.index.str.startswith("BEZHV ").any()
+
+
+def test_transformer_capacity_carried_forward():
+    n, data, cfg = split_network(year=2030, grouping_years=None)
+    n_p = n.copy()
+    n_p.transformers["s_nom_opt"] = n_p.transformers.s_nom_min + 250.0
+    n2, _, _ = split_network(year=2040, grouping_years=None)
+    bz.carry_forward_transformers(n2, n_p)
+    common = n2.transformers.index[n2.transformers.index.str.endswith(bz.TRAFO_SUFFIX)]
+    assert np.allclose(n2.transformers.loc[common, "s_nom_min"], n_p.transformers.loc[common, "s_nom_opt"])
+
+
+def test_boucle_candidate_from_2035():
+    n30, _, _ = split_network(year=2030, grouping_years=None)
+    n40, _, _ = split_network(year=2040, grouping_years=None)
+    name = "BEZ BEVLG_WVL-BEWAL_CHA"
+    assert name not in n30.lines.index
+    assert np.isclose(n40.lines.at[name, "s_nom_min"] * n40.lines.at[name, "s_max_pu"], 6000.0)
+
+
+def test_model_built_thermal_stays_on_hub():
+    """A thermal link built on the hub keeps the hub when carried to a later horizon."""
+    cfg = bz.zones_config({"walloon_zones": {"enable": True}})
+    data = bz.load_zone_data(bz.zone_files(None, cfg))
+    n = toy_network()
+    bz.add_zone_grid(n, data, cfg, 2030, ntc_csv="data/walloon/ntc_2030.csv")
+    n.add("Link", "BEWAL CCGT-2025-carried", bus0="BEWAL", bus1="BEWAL", carrier="CCGT", p_nom=500.0, build_year=2025)
+    bz.place_regional_assets(n, data, cfg, 2030)  # add_brownfield call: no grouping years
+    assert n.links.at["BEWAL CCGT-2025-carried", "bus1"] == "BEWAL"
+
+
+def test_zone_profiles_are_deviations():
+    """p_z = clip(p_R + q_z - q_R): the key-weighted zone mean stays the regional profile."""
+    cfg = bz.zones_config({"walloon_zones": {"enable": True}})
+    data = bz.load_zone_data(bz.zone_files(None, cfg))
+    zones = data.of("BEWAL")
+    n = toy_network()
+    rng = np.random.default_rng(0)
+    q = pd.DataFrame(rng.uniform(0.2, 0.4, (4, len(zones))), index=n.snapshots, columns=zones)
+    data.profiles = {"onwind": q}
+    regional = pd.Series(0.3, index=n.snapshots)
+    p = bz._zone_profiles(n, data, "onwind", zones, regional)
+    w = data.keys.loc[zones, "onwind"] / data.keys.loc[zones, "onwind"].sum()
+    assert np.allclose(p.mul(w.values, axis=1).sum(axis=1), regional)
+
+
+def test_hv_corridors_fixed_after_brownfield_limits():
+    """add_brownfield's set_transmission_limit makes every line extendable; the
+    placement step that follows must put the 150/70 kV corridors back to fixed
+    (the loss approximation refuses extendable lines with an infinite s_nom_max)."""
+    cfg = bz.zones_config({"walloon_zones": {"enable": True}})
+    data = bz.load_zone_data(bz.zone_files(None, cfg))
+    n = toy_network()
+    bz.add_zone_grid(n, data, cfg, 2030, ntc_csv="data/walloon/ntc_2030.csv")
+    n.lines["s_nom_extendable"] = True  # what set_transmission_limit("opt") does
+    bz.place_regional_assets(n, data, cfg, 2030)
+    hv = n.lines[n.lines.index.str.startswith("BEZHV ")]
+    assert len(hv) and not hv.s_nom_extendable.any()
+    ext = n.lines[n.lines.s_nom_extendable]
+    assert np.isfinite(ext.loc[ext.index.str.startswith("BEZ"), "s_nom_max"]).all()
+
+
+def test_zone_grid_lossless_border_ties_lossy():
+    """Internal corridors and EHV/HV transformers get r = 0 (no loss variable to
+    burn energy in at negative-price zone nodes); border ties keep their r."""
+    cfg = bz.zones_config({"walloon_zones": {"enable": True}})
+    data = bz.load_zone_data(bz.zone_files(None, cfg))
+    n = toy_network()
+    bz.add_zone_grid(n, data, cfg, 2030, ntc_csv="data/walloon/ntc_2030.csv")
+    bz.place_regional_assets(n, data, cfg, 2030)
+    be = n.buses.location.isin(["BEWAL", "BEVLG", "BEBRU"])
+    z = n.lines[n.lines.index.str.startswith(("BEZ ", "BEZHV "))]
+    inner = z.bus0.map(be) & z.bus1.map(be)
+    assert inner.any() and (z.loc[inner, "r"] == 0).all()
+    assert (z.loc[~inner, "r"] > 0).all()
+    tr = n.transformers[n.transformers.index.str.endswith(bz.TRAFO_SUFFIX)]
+    assert len(tr) and (tr.r == 0).all()
+    lossy = bz.zones_config({"walloon_zones": {"enable": True, "internal_losses": True}})
+    m = toy_network()
+    bz.add_zone_grid(m, data, lossy, 2030, ntc_csv="data/walloon/ntc_2030.csv")
+    bz.place_regional_assets(m, data, lossy, 2030)
+    assert (m.transformers.loc[tr.index, "r"] > 0).all()

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+# NIC6 overlay for the multinodal-Belgium test (14 Dec 2026). Same as
+# cluster/config_cluster_nic6.yaml with 6 more cores, i.e. 87 400 MB at the
+# 1 900 MB/core submit rule: the zonal LP is ~10-20 % larger than the
+# three-region one, whose 1 h solves peaked at 50-59 GiB of the 73 GiB request
+# (12-13 Oct batch). Gurobi keeps 32 threads so the run times stay comparable.
+solving:
+  mem_mb: 87000
+  cpus: 46
+  solver_options:
+    gurobi-default:
+      threads: 32
+      BarHomogeneous: 1

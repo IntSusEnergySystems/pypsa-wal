@@ -340,6 +340,48 @@ existing_capacities:
       2019: 0.822
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#clustering
+# Multinodal Belgium (prototype, 14 Dec 2026). Splits the electricity layer of
+# BEWAL and BEVLG into zones, hub-and-spoke: the sector stack stays on the three
+# regional nodes. Off here; switched on by the `scen_central_z11` overlay (and
+# the 5-zone `scen_central_zones*` of the first test). Code:
+# scripts/walloon_scripts/belgian_zones.py; zone data: data/walloon/grid_be/<zoning>/
+# (build_belgian_zones_data.py); zone weather: rule build_belgian_zone_profiles;
+# design: docs/transmission-granularity-plan.md §4.4; runs:
+# docs/logs/2026-12-14_belgian_zones_prototype.md. Every key except `enable`
+# has a default in belgian_zones.DEFAULTS.
+walloon_zones:
+  enable: false
+  # z11: 11 Walloon zones on the 150 kV feeding areas (3 of them HV-only) +
+  # 5 Flemish provinces + Brussels. z5: the first 5-zone cut.
+  zoning: z11
+  # Hub flows to the zones are tied to this column of zone_keys.csv: `load_oth`
+  # (households, services, agriculture; JRC EIGL 2019). `load` (all electricity)
+  # places industry implausibly below the province level.
+  hub_key: load_oth
+  # 150/70 kV corridors between zones (OSM, assumed ratings), fixed AC lines.
+  # Required by HV-only zones; meaningful because the EHV/HV transformation is
+  # a PyPSA Transformer (KVL across levels).
+  hv_lines: true
+  # Zone wind and PV from the cutout (build_belgian_zone_profiles).
+  zone_profiles: true
+  # Losses on the corridors between Belgian zones and on the EHV/HV
+  # transformers. Off: the loss variable would otherwise be a free energy sink
+  # wherever the zone grid prices a node negative (belgian_zones.DEFAULTS).
+  # Border ties keep their losses.
+  internal_losses: false
+  lines:
+    # Committed-grid horizons (plan §3): internal zone lines cost
+    # `committed_cost_factor` x, so they are built only where the committed
+    # grid cannot carry the dispatch at all (read as a flag).
+    committed_until: 2030
+    committed_cost_factor: 10.0
+  transformers:
+    enable: true
+    extendable: true
+    investment_eur_per_mva: 20000.0   # plan §6.4 central (10-35 kEUR/MVA)
+    supply_cap_mva_per_year: null     # national cap on new EHV/HV MVA, plan §6.2
+    committed_cost_factor: 1.0        # 2018 transformer list: builds partly fill a data gap
+
 clustering:
   mode: custom_busmap_BE
   temporal:

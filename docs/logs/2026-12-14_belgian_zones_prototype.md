@@ -1,0 +1,661 @@
+# Solve log — multinodal Belgium, first prototype (`scen_central_zones`)
+
+## 1. Identification
+
+| Field | Value |
+|---|---|
+| Date of run (start → end) | 2026-12-14 01:40 → 07:30 (both NIC6 chains complete, 14/14 steps) |
+| Operator | Claude (desktop agent), autonomous session for S. Quoilin |
+| Run name (`run.name`) | `scen_central_zones` (prototype) and `scen_central` (three-region reference, re-prepared with the same code) |
+| Run prefix (`run.prefix`) | `walloon` |
+| Config file(s) | `config/config.walloon.yaml` + `config/config.walloon_zones_test.yaml` (run.name only); NIC6 overlay `cluster/config_cluster_nic6_zones.yaml` (46 cores, 87 000 MB, Gurobi 32 threads) |
+| Code version | `27ec8743` + uncommitted working tree (files in §9) |
+| Outcome | success: zonal and reference chains solved at 1 h for 2025–2050 on NIC6; HV-corridor variant solved for 2025 and stopped on purpose (§7.3) |
+
+## 2. Goal of the run
+
+First working prototype of the plan in
+[`docs/transmission-granularity-plan.md`](../transmission-granularity-plan.md) §4.4
+(L2, "hub-and-spoke"): split the **electricity layer** of BEWAL and BEVLG into zones
+inside the sector-coupled optimisation, keep the sector stack (heat, gas, H₂,
+transport, TIMES demands) on the three regional nodes, and measure the cost on NIC6.
+Questions: (1) does the split run through the whole myopic chain without breaking
+the regional Walloon logic? (2) how much larger and slower is the LP? (3) first look
+at where the Walloon grid binds.
+
+## 3. Main parameters
+
+| Parameter | Value |
+|---|---|
+| Scenario (TIMES vd file) | `data/walloon/scen_central_v1_3gw_261019_1910.vd` (as `scen_central`) |
+| Weather year / cutout | 2010, `europe-2010-sarah3-era5` |
+| Sector time resolution | `1h` (NIC6); local tests on a 168 h slice (1–7 Jan 2010) |
+| Planning horizons / foresight | 2025–2030–2040–2050, myopic |
+| Spatial clustering | `adm` (3 Belgian regions) + `walloon_zones` split: 5 Walloon + 5 Flemish zones, BEBRU one node |
+| Solver | Gurobi barrier, 32 threads (NIC6); HiGHS IPM, 4 threads (local slice tests) |
+| Key overrides | `walloon_zones.enable: true`; everything else = `scen_central` |
+
+### 3.1 What the zonal network looks like
+
+| Zone | Region | NUTS3 | 380/220 kV nodes (JAO) | EHV/HV MVA (Elia 2018) | hub key (EIGL) |
+|---|---|---|---|---|---|
+| `BEWAL_HAI` Hainaut | BEWAL | 7 arr. | Courcelles, Gouy, Tergnée, Monceau, St-Amand tee | 1 820 | 0.322 |
+| `BEWAL_NBW` Namur, Brabant wallon, Dinant | BEWAL | 4 arr. | Champion, Achêne | 660 | 0.328 |
+| `BEWAL_LIE` Liège, Huy, Waremme | BEWAL | 3 arr. | Gramme, Tihange, Lixhe, Rimière, Awirs, Seraing, Jupille … | 2 780 | 0.217 |
+| `BEWAL_VER` Verviers, Ostbelgien | BEWAL | 2 arr. | Brume, Coo | 200 | 0.067 |
+| `BEWAL_LUX` Luxembourg | BEWAL | 5 arr. | Aubange, Villeroux, Heinsch, Marcourt … | 500 | 0.066 |
+| `BEVLG_WVL` / `OVL` / `ANT` / `VBR` / `LIM` | BEVLG | provinces (Waasland with Antwerpen) | | 3 065 / 900 / 4 525 / 2 615 / none | 0.155 / 0.170 / 0.440 / 0.132 / 0.103 |
+| `BEBRU` | BEBRU | BE100 | none (fed from Vlaams-Brabant HV) | — | 1 |
+
+Each zone has an EHV bus `<zone>` and an HV bus `<zone> HV`, joined by the
+existing EHV/HV transformation (N-1: total minus the largest unit, bounded to
+50–90 %) plus one extendable vintage per horizon (20 kEUR/MVA, 40 y, 3.5 %,
+FOM 1.5 %). The regional bus (`BEWAL`, `BEVLG`) stays as the **hub** of everything
+that has no site (distribution link to LV, industry electricity load, CHPs,
+electrolysers, batteries, new thermal plants); hub → zone links carry the load key
+as their `p_nom` and a solve-time constraint ties the flows to that key every hour.
+
+Moved to the zones: VRE (existing by fleet key, potential by eligible area), ror
+(by plant), existing thermal and all nuclear (to the site zone: Tihange → LIE,
+Doel → ANT), PHS (Coo → VER), offshore wind and Nemo (→ WVL), ALEGrO (→ LIE).
+Lines: the 7 regional AC lines touching Belgium are replaced by 12 internal zone
+corridors and 7 zone-to-neighbour ties built from the JAO model (aggregated
+circuits). Border NTC ceilings are re-applied to the ties (same usable MW as the
+regional model, per border); the intra-Belgian region-pair NTC rows no longer
+apply, as the plan intends; the Boucle du Hainaut is a candidate corridor
+WVL–HAI from 2035 with the 6 GW usable floor. In committed horizons (≤ 2030)
+internal corridors cost ×10 (built only where the committed grid cannot cope);
+transformers keep their normal cost (see §9).
+
+## 4. Execution — where and how
+
+| Phase | Where | Notes |
+|---|---|---|
+| Source scouting / download | office (four haiku sub-agents) | raw files under `/sylvain/mount/pypsa-wal-data/grid_be/sources/`; `data/walloon/grid_be/SOURCES.md` |
+| Zone data build | office | `build_belgian_zones_data.py`, seconds, 0.1 GB |
+| Local tests | office, `cluster/capped.sh` | split of the 2025 brownfield; real `add_brownfield.py` on a zonal pseudo-solved 2025 → 2030; 168 h LP built and solved (HiGHS) both ways; `test/test_belgian_zones.py` (6 tests) |
+| Prepare | NIC6, `prepare-remote` in the clone `/scratch/ulg/thermlab/squoilin/pypsa-wal-zones` | 105 jobs for both scenarios; the old `scen_central` sector networks moved to `resources/walloon/_old_scen_central_networks/` so that the reference uses the same code |
+| Solve | NIC6 `batch`, 46 cores / 87 GB (`cluster/config_cluster_nic6_zones.yaml`), 6 h limit | `scen_central_zones` + `scen_central` in one orchestrator (pid 1826274 on the login node), `scen_central_zones_hv` in a second clone `pypsa-wal-zones-hv` (pid 1848801); all jobs started without queue wait at 02:50 / 04:05 |
+| Zone report | NIC6, 4 cores / 7.6 GB, ~15 s | `cluster/logs/zones_report.sh [ref]` in the run directory → `results/walloon/scen_central_zones/csvs/zones/` |
+| OSM extraction | NIC6 login node (download) + 4-core job (GDAL, 1 min) | `/scratch/ulg/thermlab/squoilin/osm_be/` |
+
+## 5. Timings
+
+### 5.1 Local 168 h slice (2025, 1–7 Jan 2010, HiGHS IPM 4 threads, no crossover)
+
+| | three-region | zonal, radial HV | zonal + HV corridors |
+|---|---|---|---|
+| LP rows | 526 967 | 580 960 (+10.2 %) | 602 296 (+14.3 %) |
+| LP columns | 247 571 | 268 776 (+8.6 %) | 274 488 (+10.9 %) |
+| HiGHS time | 438 s | 504 s (+15 %) | 589 s (+34 %) |
+| Objective (week × 52) | 3.04565e12 | 3.05435e12 (+0.29 %) | 3.05260e12 (+0.23 %) |
+| Peak RAM | 0.5 GB | 1.3 GB | 1.3 GB |
+
+### 5.2 NIC6 1 h chain (Gurobi barrier, 32 threads, crossover off)
+
+| Horizon | | three-region (`scen_central`) | zonal, radial HV (`scen_central_zones`) | Δ |
+|---|---|---|---|---|
+| 2025 | LP rows / cols / nnz | 27.51 M / 12.87 M / 63.07 M | 30.32 M / 13.97 M / 68.81 M | +10.2 % / +8.6 % / +9.1 % |
+| 2025 | presolved rows / cols / nnz | 7.20 M / 9.75 M / 35.80 M | 8.31 M / 10.68 M / 39.52 M | +15.3 % / +9.6 % / +10.4 % |
+| 2025 | barrier objective at ~1 480 s | 3.32626e11 | 3.32708e11 | +0.025 % |
+| 2025 | barrier iterations / time | 515 / 5 957 s (NumericFocus hint from ~66 min) | 370 / 3 318 s | −44 % time |
+| 2025 | job elapsed / MaxRSS (`sacct`, step .0) | 1 h 42 min / 50.9 GiB | 58 min 40 s / 52.1 GiB | +2.4 % memory |
+| 2025 | optimal objective | 3.32628131e11 | 3.32707850e11 | +0.024 % (+80 MEUR/a) |
+| 2025 (HV corridors) | LP rows / cols / nnz | | 31.43 M / 14.27 M / 71.56 M (`scen_central_zones_hv`) | +14.3 % / +10.9 % / +13.5 % |
+| 2030 | LP rows / cols / nnz | 28.40 M / 13.37 M / 68.71 M | 31.35 M / 14.54 M / 74.74 M | +10.4 % / +8.8 % / +8.8 % |
+| 2030 | barrier iterations / time | 237 / 2 954 s | 329 / 4 605 s | +56 % time |
+| 2030 | job elapsed / MaxRSS | | 1 h 21 min / 53.3 GiB | |
+| 2030 | optimal objective | 3.74259114e11 | 3.74793487e11 | +0.143 % (+534 MEUR/a) |
+| 2040 | LP rows / cols / nnz | 26.82 M / 12.70 M / 64.44 M | 29.38 M / 13.66 M / 69.86 M | +9.5 % / +7.5 % / +8.4 % |
+| 2040 | barrier iterations / time | 225 / 2 405 s | 201 / 2 532 s | +5 % time |
+| 2040 | job elapsed / MaxRSS | | 46 min / 48.8 GiB | |
+| 2040 | optimal objective | 2.62006440e11 | 2.63499186e11 | +0.570 % (+1.49 bn EUR/a) |
+| 2040 (reference) | job elapsed / MaxRSS | 43 min / 50.8 GiB | | |
+| 2050 | LP rows / cols / nnz | 26.61 M / 12.69 M / 64.14 M | 29.15 M / 13.64 M / 69.59 M | +9.6 % / +7.5 % / +8.5 % |
+| 2050 | barrier iterations / time | 180 / 2 059 s | 214 / 2 148 s | +4 % time |
+| 2050 | job elapsed / MaxRSS | 38 min / 53.3 GiB | 39 min / 49.0 GiB | |
+| 2050 | optimal objective | 2.85259525e11 | 2.85168309e11 | −0.032 % (−91 MEUR/a) |
+| 2030 (reference) | job elapsed / MaxRSS | 53 min / 54.4 GiB | | |
+| **chain** | **barrier time, sum of 4 horizons** | **13 375 s (3.7 h)** | **12 603 s (3.5 h)** | **−6 %** |
+| **chain** | **job wall time, sum** | **3 h 56 min** | **3 h 44 min** | |
+| **chain** | **peak MaxRSS** | **54.4 GiB** | **53.3 GiB** | |
+
+**Tractability verdict.** The zonal LP is 9.5–10.4 % larger in rows and 7.5–8.8 %
+in columns; per-horizon solve time moves both ways (−44 % to +56 %, the barrier
+path dominates) and the chain total is the same; peak memory is the same. It fits
+the production NIC6 overlay (40 cores, 75 000 MB, 73 GiB): a batch of zonal
+scenarios costs what a batch of three-region ones does. The `add_brownfield` steps
+stay at ~15 s and 2 GB.
+
+**Neutral when off.** The three-region reference, re-prepared and solved with this
+code (`walloon_zones.enable: false`), reproduces the 19 Oct `scen_central` 2025
+solve exactly: same LP (27 507 527 rows, 12 869 224 columns, 63 073 378 nonzeros)
+and same objective (3.32628131e11).
+
+The zonal 2025 solve was **faster** than the three-region one on the same node type
+(barrier time varies with the path; the reference stalled in its tail as several
+October solves did), so the split did not make the LP numerically harder.
+
+The real `add_brownfield.py` then ran on NIC6 for the zonal 2030 network (9 cores,
+seconds), and the zonal 2030 solve started.
+
+
+## 6. Resource usage
+
+In §5.2 (`sacct` MaxRSS of the solve steps, solver logs). Disk: four solved zonal
+networks ~230 MB each on NIC6 scratch, not pulled (3.7 GB free on
+`/sylvain/mount`); zone tables 0.1 MB pulled to
+`/sylvain/mount/pypsa-wal-data/tmp/zones_test/nic6_zones/`.
+
+## 7. Results
+
+> **The 168 h slices of §5.1 test the mechanics only.** They squeeze the annual
+> constraints (TIMES energy pins, biomass, CO₂, import cap) into one week weighted
+> ×52, which distorts demand: the Walloon hub drew up to ~6.7 GW there against
+> 3.5 GW in the full-year 2025 solve, and the transformer and corridor builds were
+> several times the full-year ones. None of their quantities is a result.
+
+### 7.1 2025, zonal (`scen_central_zones`, radial HV), full year 1 h
+
+Zone tables: `results/walloon/scen_central_zones/csvs/zones/` on NIC6 (copy in
+`/sylvain/mount/pypsa-wal-data/tmp/zones_test/nic6_zones/`), from
+`scripts/walloon_scripts/zones_report.py`.
+
+* **Hub.** The Walloon hub draws 19.4 TWh from the zones over the year, with a
+  coincident peak of 3.5 GW (shares fixed by the key, so zone peaks coincide):
+  HAI 1.14, NBW 1.16, LIE 0.77, VER 0.24, LUX 0.23 GW.
+* **Internal corridors** (committed grid, ×10 cost): one build, Liège–Luxembourg
+  (Rimière–Marcourt 220 kV, 332 MVA) +193 MW, at its limit 104 h. At their limit a
+  few hours only: VBR–HAI (Bruegel/Mekingen–Courcelles) 11 h, LIM–LIE (Van Eyck /
+  Zutendaal–Gramme / Lixhe) 5 h, LIE–VER 4 h, HAI–LIE 3 h. Mean loading of the
+  Walloon corridors 16–36 %.
+* **Borders.** The NTC ceilings are split over the ties in proportion to their
+  rating, so the small Aubange ties carry their share of BE–FR and BE–LU: LUX–FR
+  at its limit 3 404 h, LUX–LU 6 036 h. The three-region model has one BEWAL–FR line
+  and cannot show this; whether it is real (PSTs at Aubange) or an artefact of the
+  proportional split is open.
+* **EHV/HV transformation** (normal cost in 2025): built NBW +731 MVA (at limit
+  101 h), VER +137 MVA (73 h), OVL +913 MVA (147 h); none in HAI, LIE, LUX. NBW and
+  OVL are where the 2018 list gives little transformation for the load key
+  (660 MVA for 33 % of the Walloon hub; Namur–Brabant wallon is fed through 150 kV
+  from Hainaut and Flanders in reality) — the `scen_central_zones_hv` run tests that.
+* **VRE.** Curtailment is negligible in 2025 (≤ 2.4 %, Luxembourg PV).
+* **Against the three-region run** (`zone_vs_regional.csv`): every regional VRE
+  capacity and generation within 0.01 TWh; Walloon CCGT output +0.42 TWh
+  (8.77 vs 8.35 TWh), Flemish gas CHP −0.16 TWh (138 vs 205 MW_in). The committed
+  2025 grid hosts the dispatch with a little redispatch; the cost is +80 MEUR/a,
+  of which the ×10 corridor build and the transformer builds are part.
+
+### 7.2 2030, zonal (radial HV) against the three-region run
+
+* **Objective** +0.143 % (+534 MEUR/a), against +0.024 % in 2025: the committed
+  2030 grid binds.
+* **Flanders → Wallonia.** The two 380 kV corridors between the regions sit at
+  their limit for over 1 000 h and are reinforced despite the ×10 committed-grid
+  cost: Vlaams-Brabant → Hainaut (Bruegel / Mekingen – Courcelles) 1 434 h, +418 MW;
+  Limburg → Liège (Van Eyck / Zutendaal – Gramme / Lixhe) 1 141 h, +370 MW. Inside
+  Wallonia: HAI–LIE 589 h, LIE–LUX 404 h, LIE–VER 118 h, HAI–NBW 70 h at the limit.
+* **Gas moves into Wallonia.** Walloon CCGT capacity +1 175 MW_in (4 544 vs
+  3 369) and output +2.42 TWh (11.18 vs 8.76 TWh); Flemish CCGT +0.64 TWh. Caveat:
+  in this chain the 2025 CCGT build was moved to Hainaut in 2030 (§9), which
+  changes where that capacity injects; `scen_central_zones_hv` (fixed) will show
+  how much of the shift remains.
+* **Luxembourg province is export-limited.** Curtailment of the zone's VRE:
+  onwind 13.8 %, PV 12.7 % (Verviers onwind 7.9 %, Liège 4.6 %, Hainaut and
+  Namur–BW ≤ 2.7 %), behind the Liège–Luxembourg 220 kV corridor (372 MW usable)
+  and the Aubange ties (LUX–FR at its NTC share 2 132 h, LUX–LU 7 265 h).
+* **Where new wind goes.** Same regional total as the three-region run (pinned),
+  but placed by the grid, not by potential: Namur–BW +1 134 MW, Luxembourg +445,
+  Hainaut +319, Verviers +317, Liège +295 MW — although Luxembourg holds 43 % of
+  the eligible area. (All zones share the regional capacity-factor profile, so
+  weather plays no part in this choice yet.)
+* **EHV/HV transformation**, cumulated 2025–2030: Namur–BW +776 MVA, Verviers
+  +142 MVA, Oost-Vlaanderen +1 360 MVA, Vlaams-Brabant +416 MVA; Antwerpen at its
+  limit 167 h.
+
+### 7.4 2040 (open grid), zonal against the three-region run
+
+* **Objective** +0.570 % (+1.49 bn EUR/a). Same solve time (42 vs 40 min).
+* **Corridors built** (normal cost, about 6.6 GW in total): Limburg–Liège +1 253 MW,
+  Oost-Vlaanderen–West-Vlaanderen +1 375, Vlaams-Brabant–Hainaut +832,
+  Hainaut–Liège +815, Hainaut–Namur/BW +691, Liège–Luxembourg +422, OVL–VBR +276,
+  Liège–Namur/BW +191 MW; borders ANT–NL +501, LIM–NL +240 MW.
+* **Boucle du Hainaut** (WVL–HAI candidate held at its 6 GW usable floor): mean
+  loading 14 %, maximum 44 %, 7.4 TWh. At this resolution the corridor that binds
+  is Flanders → Liège / Hainaut through Brabant and Limburg, not the coast → Hainaut
+  one; the Boucle's other roles (Avelgem–Horta–coast offshore evacuation, N-1
+  around Courcelles) are not represented.
+* **EHV/HV transformation built in 2040 alone**: Wallonia +4.5 GVA (Luxembourg
+  +1.74 GVA to export its wind, Namur–BW +1.26, Hainaut +1.01, Verviers +0.48),
+  Flanders +2.4 GVA (Antwerpen +1.19, Vlaams-Brabant +0.82, OVL +0.39). These are
+  the quantities the transformer supply-chain cap (plan §6.2) would act on.
+* **Siting shifts.** PV moves from Flanders to Wallonia: BEVLG −1.09 GW, BEWAL
+  +1.38 GW (5.46 vs 4.08 GW); Walloon onwind generation −0.59 TWh (Luxembourg
+  curtailment 11 % onwind, 10 % PV; elsewhere < 5 %). Walloon CCGT +741 MW_in, OCGT
+  +381 MW_in; Flemish gas CHP +0.70 TWh; Walloon nuclear output −0.24 TWh.
+
+### 7.5 2050, zonal against the three-region run
+
+* **Objective** −0.032 % (−91 MEUR/a): the zonal chain reaches 2050 with the grid
+  it built in 2040 and builds less in 2050 than the reference's NTC-ceiling path.
+  Per horizon: +0.024 % (2025), +0.143 % (2030), +0.570 % (2040), −0.032 % (2050).
+* **Walloon internal corridors, 2025 → 2050** (nominal MVA): Liège–Namur/BW
+  2 259 → 4 640, Limburg–Liège 2 158 → 5 410, Hainaut–Liège 1 079 → 3 000,
+  Hainaut–Namur/BW 1 180 → 2 735, Vlaams-Brabant–Hainaut 2 259 → 3 599,
+  Liège–Luxembourg 332 → 1 347, Liège–Verviers 2 332 → 2 951, Luxembourg–Verviers
+  1 569 → 2 115, plus the Boucle du Hainaut at its 8 571 MVA floor (mean loading
+  19 %, maximum 60 %).
+* **Walloon EHV/HV transformation** grows from 5 960 MVA (Elia 2018) to about
+  14 500 MVA in 2050 (×2.4): Hainaut 4 260, Namur–BW 4 061, Liège 2 840,
+  Luxembourg 2 457, Verviers 841 MVA. Built per horizon in Wallonia: +0.87 GVA
+  (2025), +0.05 (2030), +4.50 (2040), +3.09 GVA (2050).
+* **Siting.** Flemish PV +3.99 GW against the reference (35.0 vs 31.0 GW) — the
+  2040 shift towards Wallonia reverses; Walloon onwind generation −0.54 TWh
+  (Luxembourg curtailment 10 % onwind, 7 % PV); Walloon CCGT +741 MW_in and OCGT
+  +381 MW_in (both carried from 2040), CCGT output +0.51 TWh.
+
+### 7.3 `scen_central_zones_hv` (OSM 150/70 kV corridors): 2025 only, then stopped
+
+* 2025: LP 31.43 M rows (+14.3 % on the three-region one), barrier 423 iterations
+  in 6 369 s, objective 3.32693049e11 (+0.020 % on the reference, against +0.024 %
+  radial). Internal EHV corridors relieved (at the limit 20–68 h instead of 3–11 h,
+  no build except LIE–LUX +126 MW).
+* **But the EHV/HV transformation saturates**: Oost-Vlaanderen 7 496 h at its
+  limit, Namur–BW 3 522 h, Verviers 2 083 h, Hainaut 823 h; Namur–BW builds
+  +968 MVA (radial: +731). Cause: the transformers are *links*, i.e. controllable.
+  With HV lines between zones, power can go EHV → HV in one zone, along the HV
+  corridor and back HV → EHV in another, at no cost, so the optimiser uses the
+  HV level as a phase-shifter around the congested EHV corridors. Physically the
+  split between the two levels follows the impedances. The plan's design
+  (§6.2: a PyPSA `Transformer`, so that KVL holds across voltage levels) is needed
+  before the HV mesh is meaningful; it also needs a carry-forward of transformer
+  capacity in `add_brownfield` (today only lines and DC links are carried).
+* The run was stopped after 2025 (orchestrator terminated at ~05:45, no job lost on
+  the other chain): its later horizons would have cost ~4 h × 46 cores for numbers
+  that carry this artefact. The radial run is the prototype's reference.
+
+## 8. Publication (Wallonie Explorer / S3)
+
+n/a — prototype, nothing published.
+
+## 9. Issues encountered and fixes
+
+* **Name-based Walloon logic.** The potentials (`update_BEWAL_potentials`), the
+  nuclear helpers and the TIMES pins address assets by regional name and bus
+  (`BEWAL 0 onwind-2030`, `BEWAL CCGT-…`). Fix: two phases — zone grid at the end of
+  `prepare_sector_network`, asset placement at the very end of
+  `add_existing_baseyear` / `add_brownfield`, after that logic has run. Nuclear,
+  thermal fleets and DC links keep their names and only change bus; only VRE are
+  split (zone prefix `BEWAL_HAI 0 onwind-2030`, which the land-use constraint's
+  name grouping handles per zone).
+* **Signed VRE headroom.** BEWAL ground PV in 2025 has a regional `p_nom_max` (200 MW)
+  below its fleet (515 MW); the solve falls back on `p_nom_min`. Each zone gets its
+  fleet plus its key share of the *signed* regional headroom, so the zonal sum
+  reproduces the regional behaviour exactly.
+* **`reversed` column.** New links had NaN in PyPSA-Eur's custom `reversed` column;
+  `add_lossy_bidirectional_link_constraints` masks with it. Filled with `False`,
+  dtype bool.
+* **Missing HV mesh (partly addressed, see §7.3).** No public 150/70 kV topology with parameters was
+  downloadable here (OSM Overpass refused; the Belgian extract is too big for this
+  disk). Without it each zone's HV load must enter through its own EHV/HV
+  transformers and the 380/220 kV corridors, which overstates both needs
+  (Namur–Brabant wallon draws 33 % of the Walloon hub with 660 MVA of local
+  transformation). Transformer builds therefore keep their normal cost in
+  committed horizons and are read as upper bounds.
+* **Model-built thermal carried to the majority zone (radial chain only).** In
+  `scen_central_zones`, a thermal link the model built on the Walloon hub in 2025
+  (`BEWAL CCGT-2025`, the forced 2025 build) was moved in 2030 to the zone with the
+  most existing CCGT (Hainaut) when `add_brownfield` carried it as a fixed link: the
+  thermal placement also ran in later horizons. Fixed at 04:05 (thermal links are
+  placed by plant data in the base year only; `test_model_built_thermal_stays_on_hub`)
+  and shipped to the `scen_central_zones_hv` run before its 2030 step; the radial
+  chain was left as it started, so its 2030+ CCGT-2025 sits in Hainaut.
+* **NIC6 clone.** `rsync -a` of the main run directory took ~25 min on BeeGFS. A
+  `pgrep -f "<rsync pattern>"` sent through ssh matched its own command line and
+  reported a finished clone as running (the trap of run_from_office_computer.md
+  §3c): use `pgrep -u $USER rsync` or `[r]sync`.
+* **OSM download.** Geofabrik served ~0.35 MB/s to NIC6 (compute and login nodes)
+  on 14 Dec; `download.openstreetmap.fr` gave the 828 MB extract in < 30 s.
+
+Working-tree files of this run: `scripts/walloon_scripts/belgian_zones.py`,
+`build_belgian_zones_data.py`, `zones_report.py`; hooks in
+`scripts/prepare_sector_network.py`, `add_existing_baseyear.py`, `add_brownfield.py`,
+`solve_network.py`; `rules/common.smk` (`input_belgian_zones`), `build_sector.smk`,
+`solve_myopic.smk`; `config/config.walloon.yaml` (`walloon_zones`),
+`config/scenarios.walloon.yaml` (`scen_central_zones`),
+`config/config.walloon_zones_test.yaml`, `cluster/config_cluster_nic6_zones.yaml`;
+`data/walloon/grid_be/`; `test/test_belgian_zones.py`.
+
+## 10. Follow-ups / pending
+
+In order of value for the plan's questions:
+
+1. **EHV/HV as PyPSA `Transformer`s** (KVL across levels) with a carry-forward of
+   their `s_nom_opt` in `add_brownfield` (extend `built_grid` /
+   `carry_forward_built_grid`), then switch the OSM HV corridors back on (§7.3).
+2. **Zone-specific weather.** VRE profiles are the regional ones, so the siting of
+   new wind/PV between zones is driven by the grid only. Run `build_renewable_profiles`
+   on the zone shapes (or weight the `adm` availability matrix per zone with atlite)
+   and give each zone generator its own `p_max_pu`.
+3. **Utility batteries and electrolysers per zone** (plan §4.4 step 2): per-zone
+   battery bus/store/charger/discharger and per-zone electrolyser links to the
+   regional H₂ bus; today they sit on the hub.
+4. **Data.** Post-2018 EHV/HV units (Elia request §11 item 2–4); real 150/70 kV
+   ratings instead of the assumed ones; the JRC storage inventory and the Walloon
+   PV per commune (by hand, see `data/walloon/grid_be/SOURCES.md`).
+5. **Border split.** The NTC ceilings are spread over the ties by rating, which
+   saturates the small Aubange ties for thousands of hours (§7.1–7.2). Either cap
+   the border as a group (one constraint on the sum) or model the Aubange PSTs.
+6. **Hainaut split and the constrained clustering** of plan §4.4 (needs the HV
+   topology), and a hosting-capacity validation of the zone results (plan §5.4).
+7. **Post-processing.** pypsa2html, `review_run.py`, `network_cost_report.py` and
+   the ClimAct extraction were not run on the zonal trees. They group by
+   `location` and should survive; check before any publication.
+8. **Batch sizing.** The zonal LP fits the production NIC6 overlay (40 cores,
+   75 000 MB): zonal peaks 48.8–53.3 GiB here, same as the three-region ones.
+   Solve time per horizon: −44 % to +56 % (path-dependent), chain total of the
+   same order.
+
+Nothing is committed: the working-tree files are listed at the end of §9.
+
+---
+
+## 12. Second iteration: 11 Walloon zones (`scen_central_z11`)
+
+Asked for after the first run ("5 Walloon zones seems very few"). Launched
+2026-12-14 09:03 on NIC6, same directory and reference (`scen_central`) as §1–§10.
+
+### 12.1 What changed
+
+| | first run (`scen_central_zones`, `z5`) | this run (`scen_central_z11`, `z11`) |
+|---|---|---|
+| Walloon zones | 5 (each with a 380/220 kV node) | **11** on the 150 kV feeding areas: Hainaut West, Mons–Soignies–La Louvière, Charleroi–Thuin, Brabant wallon, Namur–Philippeville, Dinant–Condroz, Huy–Waremme, Liège, Verviers–Ostbelgien, North Ardenne, South Ardenne |
+| HV-only zones | none | Hainaut West, Mons–Soignies–La Louvière, Brabant wallon: no 380/220 kV node, one HV bus reached only through 150/70 kV corridors |
+| EHV/HV transformation | links (controllable) | **PyPSA `Transformer`s** (KVL across levels, u_k 0.13 p.u.), one per two-level zone, extendable, carried forward like the lines (`carry_forward_transformers` in `add_brownfield`) |
+| 150/70 kV corridors | off (radial HV) | **20 OSM corridors** (19.6 GVA, assumed ratings), fixed; six single 70 kV stubs < 150 MVA dropped |
+| Limburg (EHV, no transformer data) | unconstrained link | one bus for both levels |
+| Wind and PV weather | regional profile in every zone | **zone profiles** (rule `build_belgian_zone_profiles`, atlite on the zone shapes with the `adm` eligibility), applied as deviations from the regional profile |
+| Hub key | all electricity (`load`) | households, services, agriculture (`load_oth`): the raster's industry layer is implausible below the province level (Nivelles 30 % of Walloon industrial electricity, Charleroi 3.7 %, La Louvière 0.4 %) |
+| Roles | configured by zone id | from the data: ALEGrO's zone (Liège), Nemo's (Gezelle, WVL), Stevin's (offshore, WVL), nuclear by plant zone (Tihange → Huy–Waremme, Doel → Antwerpen), Boucle du Hainaut = Avelgem's zone – Courcelles' zone (WVL–Charleroi) |
+| Numerics | — | minimum corridor reactance 1 Ω (EHV) / 0.5 Ω (HV): the 6-circuit Huy–Liège corridor came out at 0.6 Ω |
+
+Zone data: `data/walloon/grid_be/z11/` (the first run's in `z5/`). The builder
+checks that every zone is reachable through lines, transformers and corridors.
+
+**Mean capacity factor per zone, 2010 weather** (onwind / PV): Hainaut West
+0.241 / 0.114, Mons–Soignies 0.261, Charleroi 0.274, Brabant wallon 0.259,
+Namur 0.264, Dinant 0.261, Huy–Waremme 0.262, Liège 0.264, Verviers 0.270,
+North Ardenne 0.264, South Ardenne 0.256; West-Vlaanderen 0.299 / 0.117,
+Antwerpen 0.232, Limburg 0.225. PV varies only between 0.109 and 0.117.
+Consequence: the existing Flemish onshore fleet, which sits mostly in Antwerpen
+and Limburg, yields 7 % less than with the regional profile (−0.17 TWh/a at
+2025 capacity); Walloon onwind −0.2 %.
+
+### 12.2 Tests before the NIC6 run
+
+* `test/test_belgian_zones.py`: 11 tests (three zone kinds, HV-only zones need the
+  corridors, transformer carry-forward, Boucle candidate from 2040, model-built
+  thermal stays on the hub, zone profiles keep the key-weighted regional mean,
+  totals, names, border NTC).
+* Real 2025 network split into 16 zones: all 28 zone buses in one AC sub-network,
+  capacities preserved.
+* Real `add_brownfield.py` for 2030 on a zonal pseudo-solved 2025: runs, nothing
+  dangling.
+* One-week LP (2025): HiGHS IPX stalled ("no progress") before the stub/reactance
+  fix and solved after it (634 s, optimal). **Gurobi on NIC6** (8 threads):
+  three-region 527 k rows, 212 iterations, 75 s; 11 zones 644 k rows (+22 %),
+  397 iterations, 170 s; transformer builds ≤ 100 MVA, no saturation (the link
+  artefact of §7.3 is gone).
+* The first NIC6 prepare failed on `from __future__ import annotations` in a
+  Snakemake `script:` (Snakemake puts its preamble before the file); removed.
+
+### 12.3 NIC6 run
+
+Same NIC6 directory and overlay as §4 (46 cores, 87 000 MB, Gurobi 32 threads,
+plain settings: no NumericFocus). Prepare (102 jobs, including the two zone
+profile builds) 15 min. Reference: the `scen_central` chain of §5.2.
+
+| Horizon | | three-region | 5 zones (§5.2) | 11 zones |
+|---|---|---|---|---|
+| 2025 | LP rows / cols / nnz | 27.51 M / 12.87 M / 63.07 M | 30.32 M / 13.97 M / 68.81 M | 33.60 M / 14.98 M / 77.36 M (+22 % / +16 % / +23 %) |
+| 2025 | presolved rows | 7.20 M | 8.31 M | 10.35 M (+44 %) |
+| 2025 | barrier iterations / time | 515 / 5 957 s | 370 / 3 318 s | 424 / 9 185 s (2 h 33 min; slow tail from iteration ~120, NumericFocus hint, converged plain) |
+| 2025 | job elapsed / MaxRSS | 1 h 42 min / 50.9 GiB | 59 min / 52.1 GiB | 2 h 37 min / 48.8 GiB |
+| 2025 | objective | 3.32628131e11 | 3.32707850e11 (+0.024 %) | 3.32702705e11 (+0.022 %) |
+| 2030 | LP rows / cols / nnz | 28.40 M / 13.37 M / 68.71 M | 31.35 M / 14.54 M / 74.74 M | 34.56 M / 15.51 M / 83.27 M (+22 % / +16 % / +21 %) |
+| 2030 | presolved rows | | | 10.51 M |
+| 2030 | barrier iterations / time | 237 / 2 954 s | 329 / 4 605 s | 303 / 3 078 s (+4 %; NumericFocus hint, converged plain) |
+| 2030 | job elapsed / MaxRSS | 53 min / 54.4 GiB | 1 h 21 min / 53.3 GiB | 55 min / 49.8 GiB |
+| 2030 | objective | 3.74259114e11 | 3.74793487e11 (+0.143 %) | 3.74810946e11 (+0.147 %, +552 MEUR/a) |
+| 2040 | LP rows / cols / nnz | 26.82 M / 12.70 M / 64.44 M | 29.38 M / 13.66 M / 69.86 M | 32.19 M / 14.44 M / 77.77 M (+20 % / +14 % / +21 %) |
+| 2040 | presolved rows | | | 10.76 M |
+| 2040 | barrier iterations / time | 225 / 2 405 s | 201 / 2 532 s | 203 / 3 170 s (+32 %; NumericFocus hint, converged plain) |
+| 2040 | job elapsed / MaxRSS | 43 min / 50.8 GiB | 46 min / 48.8 GiB | 57 min / 46.4 GiB |
+| 2040 | objective | 2.62006440e11 | 2.63499186e11 (+0.570 %) | 2.63544798e11 (+0.587 %, +1.54 bn EUR/a) |
+| 2050 | LP rows / cols / nnz | 26.61 M / 12.69 M / 64.14 M | 29.15 M / 13.64 M / 69.59 M | 31.89 M / 14.38 M / 77.42 M (+20 % / +13 % / +21 %) |
+| 2050 | presolved rows | | | 10.77 M |
+| 2050 | barrier iterations / time | 180 / 2 059 s | 214 / 2 148 s | 201 / 2 919 s (+42 %) |
+| 2050 | job elapsed / MaxRSS | 38 min / 53.3 GiB | 39 min / 49.0 GiB | 53 min / 48.0 GiB |
+| 2050 | objective | 2.85259525e11 | 2.85168309e11 (−0.032 %) | 2.85402436e11 (+0.050 %, +143 MEUR/a) |
+| chain | barrier time, 4 horizons | 13 375 s (3.7 h) | 12 603 s (3.5 h) | 18 352 s (5.1 h, +37 %; 2025 alone 2.6 h) |
+| chain | peak MaxRSS | 54.4 GiB | 53.3 GiB | 49.8 GiB |
+
+**Queue, 2030.** The 2030 solve (submitted 11:44, 46 cores / 87 000 MB / 6 h) sat
+PENDING for "Priority" with a planned start of 23:00: NIC6 full (124 jobs pending,
+one user with 200 running). Lowered in place to 40 cores / 75 000 MB / 5 h
+(`scontrol update … NumCPUs=40 MinCPUsNode=40 MinMemoryNode=75000 TimeLimit=05:00:00`;
+the 2025 solve peaked at 48.8 GiB in 2 h 37 min): planned start 14:18.
+**That broke the job.** It started at 13:09 on a 40-core allocation, but the
+Snakemake job step inside it still asked `srun --cpus-per-task 46`, so the step
+was never created ("step creation still disabled, retrying (Requested nodes are
+busy)" for 3 h 24 min) and Gurobi never ran. Found at 16:33; the shrink loop
+(`shrink_z11_pending.sh`) stopped, the job cancelled, the orchestrator killed
+(it waited forever on the cancelled job), locks cleared, and the chain relaunched
+at 16:50 with `CLUSTER_CONFIG=cluster/config_cluster_nic6.yaml` (40 cores,
+75 000 MB, Gurobi 32 threads) and `SOLVE_RUNTIME=300`. Snakemake resumed at the
+2030 solve (5 steps left). NIC6 was full again: planned start about 22:00.
+**Rule: on a pending Snakemake job, lower only `TimeLimit` and `MinMemoryNode`
+(run_from_office_computer.md §3b), never the CPU count.**
+
+**Bug in 2030: extendable HV corridors.** The 16:50 relaunch got a node at once but
+the solve failed after 16 s: `ValueError: Loss approximation requires finite
+'s_nom_max' for extendable branches` on the 20 `BEZHV` lines. `add_brownfield`'s
+`set_transmission_limit` (vopt) makes every line extendable, and the HV corridors
+keep `s_nom_max = inf`; 2025 escaped because `add_existing_baseyear` does not call
+it. Fixed in `_apply_line_rules` (phase 2 puts the corridors back to fixed,
+`test_hv_corridors_fixed_after_brownfield_limits`); verified locally by running the
+real `add_brownfield.py` for 2030 and building the 2030 LP (190 k rows for 48 h,
+14 hub constraints). The local tests of §12.2 had run `add_brownfield` for 2030 but
+built the LP for 2025 only.
+
+**Deleted prepared networks.** The 16:57 relaunch with the fixed module re-planned
+the whole chain: `belgian_zones.py` is a declared input of every step (so that a
+code change re-runs them), and it was newer than the outputs. The re-planned
+`prepare_sector_network` jobs were submitted to Slurm with the default 1 core ×
+16 GB, which NIC6 rejects, and Snakemake then removed their outputs: the four
+prepared `scen_central_z11` networks. The solved 2025 network, the 2025 brownfield,
+the zone data and profiles were untouched. Recovery (job 157639,
+`cluster/logs/recover_z11.sh`): rebuild the four prepared networks with local
+cores, then `snakemake --touch` the 2025 brownfield and the 2025 solve (their code
+is unchanged: the fix only acts on lines made extendable by `add_brownfield`), and
+dry-run the solve targets. **Lesson: after editing `belgian_zones.py` mid-chain,
+dry-run before relaunching; reset the module's mtime if only later horizons are
+affected.**
+
+Recovery outcome: the four prepared networks were back by 17:11, the two touches went through, and the dry run listed only
+`add_brownfield` ×3 and `solve_sector_network_myopic` ×3. The chain was relaunched
+at about 17:20 (`config_cluster_nic6.yaml`, 40 cores / 75 000 MB, `SOLVE_RUNTIME=360`,
+a margin over the 2 h 37 min of 2025). The 2030 brownfield (Slurm 157649) was
+rebuilt with the fixed module: 20 `BEZHV` corridors, none extendable, no infinite
+`s_nom_max` among the 28 extendable lines, 12 extendable EHV/HV transformers with
+820 MVA carried from the 2025 builds. The 2030 solve (157652) then waited for a
+node ("Resources").
+
+2030 solved 17:35–18:30. The 2040 solve (157730, 6 h limit) then sat PENDING for
+priority with a planned start drifting from 19:52 to 04:21 (115 jobs pending).
+`sbatch --test-only` gave 22:31 for a 2 h limit and 00:01 for 3 h; the time limit
+was lowered in place to 3 h (expected about 1 h: three-region 2040 43 min, z11 2030
+55 min) and the job started at once (21:50).
+
+**2025 results (11 zones).**
+* Internal corridors barely bind: one build, North Ardenne–Liège (Rimière–Marcourt
+  220 kV) +137 MW, 85 h at the limit; Huy–Verviers 6 h, everything else ≤ 2 h. The
+  150/70 kV corridors carry 0.2–3.5 TWh each and never reach their limit.
+* EHV/HV builds are small: South Ardenne +160 MVA, Namur +102, Verviers +88,
+  Dinant +50; Oost-Vlaanderen +419 MVA (all ≤ 40 h at the limit). With the 150 kV
+  mesh and the PyPSA transformers, the 5-zone run's Namur–Brabant wallon +731 MVA
+  disappears: Brabant wallon draws through the Charleroi corridor (2.3 TWh).
+* The Aubange ties remain the bottleneck: South Ardenne–FR at its NTC share
+  3 161 h, –LU 5 854 h (§10 item 5).
+* Against the three-region run: Walloon CCGT +0.81 TWh (9.16 vs 8.35), Brussels
+  CCGT +0.37 TWh, Flemish CCGT −0.12 TWh; regional VRE unchanged.
+* Hub (households, services, agriculture key): Liège 17.6 %, Charleroi 14.1 %,
+  Brabant wallon 13.9 %, Mons–Soignies 12.3 %, Namur 11.3 % … Dinant 3.2 %.
+
+**2030–2050 (first chain, lossy zone grid; superseded, see 12.4).** Zone report in
+`results/walloon/scen_central_z11_lossy/csvs/zones/` on NIC6, copied locally to
+`/sylvain/mount/pypsa-wal-data/tmp/zones_test/nic6_z11_lossy/`.
+* 2030 (committed grid): the two Limburg → Huy–Waremme / Liège 380 kV corridors at
+  their limit 953 h and 911 h (+47 / +122 MW built at 10× cost); the Ardenne ring
+  (North Ardenne–South Ardenne/Liège/Verviers) 150–340 h; Aubange ties at their
+  share of the NTC: South Ardenne–LU 7 213 h, –FR 1 979 h.
+* 2040: 2.8 GW of internal corridors built (Limburg → Huy/Liège +1.0 GW, Ardenne
+  ring +1.3 GW, Charleroi–Huy +0.4 GW). The Boucle du Hainaut (WVL–Charleroi,
+  8.6 GVA at its floor) is used at 11.5 % on average. The 150/70 kV Huy–Namur
+  corridor (270 MVA, assumed rating) is at its limit 974 h.
+* 2050: 10.8 GW internal plus 4.9 GW on the ties; EHV/HV transformation in
+  Wallonia 6.0 → 16.2 GVA, in Flanders 11.1 → 17.8 GVA.
+* The South Ardenne numbers of 2050 (transformer +3.1 GVA, North–South Ardenne
+  +2.1 GW) are artefacts: next section.
+
+### 12.4 Loss dumping in the zone grid, and the lossless re-run
+
+**Symptom.** In 2050 the South Ardenne EHV/HV transformer is built from 2.5 to
+5.6 GVA but its flow never exceeds 56 % of its usable rating. The North–South
+Ardenne corridor gets +2.1 GW and peaks at 90 %. An LP does not buy capacity
+it does not use at 1 237 €/MVA/a.
+
+**Mechanism.** `transmission_losses: 2` is PyPSA's tangent mode. The loss of a
+passive branch is bounded below by two tangents of r·s², placed at ½ and 1 ×
+s_max_pu·s_nom_max, and above by r·(s_max_pu·s_nom_max)². The flow limit is
+|s| + loss ≤ s_max_pu·s_nom (`constraints.py`, PyPSA 1.2.1). With
+s_nom_max = s_nom + 20 GW, the tangents give no loss at realistic flows, and the
+upper bound is large: about 1.7 GW for the South Ardenne transformer.
+* So the loss variable is a free energy sink, and adding capacity lets the model
+  burn more.
+* PyPSA writes line losses into `p0`/`p1` but not transformer losses
+  (`optimize.py`, "line losses"). Transformer dumping is therefore invisible in
+  the solved network.
+
+**Why only in the zonal run.** The meshed zone grid gives nodal prices that the
+three-region model cannot have. Prices at the South Ardenne nodes (Aubange):
+* 2050: below zero in 882 h (minimum −41.8 €/MWh);
+* 2030: below zero in 388 h;
+* North Ardenne: 33 h (2050) and 41 h (2030);
+* the Walloon hub: never.
+
+In those hours South Ardenne curtails all its wind and PV and still sends its hub
+share (331 MW on average). The pressure is loop flow from France and Luxembourg
+into Aubange behind the congested Ardenne corridors: consuming energy at Aubange
+relieves them. Loss above the tangent lower bound:
+
+| | 11 zones, 2030 | 3 regions, 2030 | 11 zones, 2050 | 3 regions, 2050 |
+|---|---|---|---|---|
+| BE lines | 0.13 TWh (South Ardenne–Verviers 98 GWh, North–South Ardenne 30 GWh) | 0.00 TWh | 0.69 TWh (North–South Ardenne 586 GWh, 13 % of its flow) | 0.02 TWh |
+
+The import cap is not the cause: its dual is −1.0 €/MWh in the 2050 zonal run,
+against −5.4 €/MWh in the reference.
+
+**Fix** (`walloon_zones.internal_losses`, default `false`). `_apply_line_rules`
+sets r = 0 on every corridor with both ends in Belgian zones (380/220 kV, 150/70 kV
+and the Boucle candidate) and on the EHV/HV transformers. Border ties keep their
+r, as in the three-region model.
+* The internal corridors lose little physics: the tangent lower bound was zero on
+  all internal EHV corridors. The fixed 150/70 kV corridors had about 35 GWh of
+  tangent-bound loss in 2050.
+* New test `test_zone_grid_lossless_border_ties_lossy` (13 tests pass).
+
+**Re-run.** The first chain's results were copied to
+`results/walloon/scen_central_z11_lossy` on NIC6. The module and the config were
+pushed. The four prepared networks were touched (the fix acts in phase 2 only),
+and the dry run listed `add_existing_baseyear` ×1, `add_brownfield` ×3 and
+solves ×4.
+* **First launch, 00:04: failed in 1 min.** `nic5.sh solve` sets Slurm resources
+  only for the solve and `add_brownfield`. `add_existing_baseyear` went out with
+  1 core × 3 000 MB, which NIC6 rejects (1 900 MB per core). In the first chain
+  this step had run inside the remote prepare job.
+* **Fix.** It was run as its own 4-core job (`cluster/logs/baseyear_z11.sh`,
+  00:08). Check: 37 internal corridors and 12 transformers with r = 0; 7 border
+  ties with r > 0.
+* **Relaunch, 00:10.** 40 cores / 75 000 MB, Gurobi 32 threads. The 2025 solve
+  was lowered to 3 h 30 min: estimated start 04:21 with 5 h, 02:39 with 3.5 h,
+  against 2 h 37 min the first time. It started at once (00:11). 2030–2050 are
+  shortened to 3 h if they wait in the queue.
+
+The 5-zone run (`scen_central_zones`, §7) used the same loss settings. Its
+Luxembourg zone (13–14 % curtailment, §7.2) is probably affected in the same way;
+not checked.
+
+### 12.5 Lossless chain (`scen_central_z11`, 15 Dec): timings and results
+
+Solved 00:11–03:13, plain Gurobi settings, no NumericFocus. Zone report in
+`results/walloon/scen_central_z11/csvs/zones/`, copied locally to
+`/sylvain/mount/pypsa-wal-data/tmp/zones_test/nic6_z11/`.
+
+| Horizon | LP rows | presolved rows | barrier iterations / time | job elapsed / MaxRSS | objective (vs three-region) |
+|---|---|---|---|---|---|
+| 2025 | 33.60 M | 8.36 M (lossy 10.35 M; three-region 7.20 M) | 165 / 1 993 s (lossy 424 / 9 185 s) | 37 min / 51.1 GiB | 3.32698971e11 (+0.021 %) |
+| 2030 | 34.56 M | 8.53 M | 238 / 2 495 s | 46 min / 53.1 GiB | 3.74785024e11 (+0.141 %) |
+| 2040 | 32.18 M | 8.68 M | 217 / 2 667 s | 48 min / 48.1 GiB | 2.63525095e11 (+0.580 %) |
+| 2050 | 31.82 M | 8.74 M | 195 / 2 097 s | 39 min / 48.8 GiB | 2.85395878e11 (+0.048 %) |
+| chain | | | 9 252 s = 2.6 h (three-region 3.7 h, 5 zones 3.5 h, lossy 11 zones 5.1 h) | 2 h 51 min / peak 53.1 GiB | |
+
+With r = 0, the loss variables and tangent rows of 37 corridors and 12
+transformers are fixed at zero, presumably removed in presolve: about 2 M fewer
+presolved rows. The slow 2025
+tail of the lossy chain is gone. Being faster than the three-region chain is
+path-dependent and should not be taken as a rule. Objectives moved by less than
+0.01 % against the lossy chain.
+
+**Check.** Loss above the tangent lower bound on Belgian lines is now 0.00 TWh
+(2030) and 0.02 TWh (2050, all on the South Ardenne–LU tie), against 0.13 and
+0.69 TWh. Every internal corridor that is built is at its limit for some hours.
+
+**Results against the three-region run.**
+
+* **2030 (committed grid).**
+  * Congestion: the Limburg → Huy–Waremme / Liège 380 kV corridors are at their
+    limit 947 h and 911 h (+53 / +128 MW at 10× cost). The Aubange ties sit at
+    their NTC share: South Ardenne–LU 7 142 h, –FR 1 995 h.
+  * Generation: Walloon CCGT +2.4 TWh (11.2 vs 8.8 TWh), Flemish CCGT +0.45 TWh.
+  * VRE curtailment by zone: South Ardenne 14 %, North Ardenne 11 %, Verviers 6 %,
+    the rest 2–3 %.
+  * Prices: below zero in 496 h at South Ardenne and 338 h at North Ardenne.
+* **2040.**
+  * Builds: 2.7 GW of internal corridors (Limburg → Huy/Liège, the Ardenne ring,
+    Charleroi–Huy) and 0.24 GW on the ties.
+  * Transformation: Walloon EHV/HV 6.0 → 10.9 GVA.
+  * Generation: Walloon onwind −1.0 TWh and Walloon solar +1.3 TWh.
+* **2050.**
+  * Internal corridors: 7.6 GW built. Oost-Vlaanderen–Vlaams-Brabant +1.4 GW,
+    Oost-Vlaanderen–West-Vlaanderen +1.3, Limburg → Huy/Liège +1.4, Huy–Verviers
+    +0.8, North–South Ardenne +0.7, Charleroi–Huy +0.6, Huy–Namur +0.4.
+  * Ties: 4.9 GW built (Antwerpen–NL +2.3, Limburg–NL +1.5, Aubange +0.9, Charleroi–FR +0.2).
+  * Transformation: Walloon EHV/HV **6.0 → 12.6 GVA (×2.1)**; Flemish 11.1 → 17.8 GVA.
+  * Generation: Walloon onwind −2.8 TWh (12.2 vs 15.0), Walloon solar −0.8 TWh.
+  * Curtailment: South Ardenne 25 %, North Ardenne 23 %, Huy–Waremme 19 %,
+    Verviers 15 %, Charleroi 13 %.
+  * Prices: below zero in 1 288 h at South Ardenne (down to −84 €/MWh) and 946 h
+    at North Ardenne. With no loss sink left, the Aubange loop flow shows as
+    deeper negative prices. This is the border-split issue (§10 item 5).
+* **Brussels PV (open issue).** The zonal run builds Brussels ground-mounted PV up
+  to its full potential: 0.78 GW in 2040 and 7.07 GW by 2050 (6.9 TWh), against 0
+  in the three-region and 5-zone runs.
+  * The 7 070 MW potential is in the input data of both runs. It comes from the
+    `BEBRU` Voronoi region, which is larger than the Brussels-Capital Region
+    (plan §4.2, L0).
+  * Zone weather and zone prices make it competitive: value 67.1 €/MWh at Brussels,
+    67.8 at Antwerpen, 66.1 at Oost-Vlaanderen, capacity factors 0.110–0.117.
+  * Brussels is attached to the Vlaams-Brabant HV bus by an unconstrained link.
+  * Fix: cap Brussels ground PV at a Brussels-sized potential (an
+    `agg_p_nom_minmax` row, or L0).

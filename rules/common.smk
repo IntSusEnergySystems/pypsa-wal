@@ -196,6 +196,34 @@ CUSTOM_EXTRA_FUNCTIONALITY_MODULES = [
 ]
 
 
+def input_belgian_zones(w):
+    """Zone data and zone weather of the multinodal Belgian prototype (`walloon_zones`).
+
+    Declared as inputs of prepare_sector_network, add_existing_baseyear,
+    add_brownfield and the myopic solve only when the block is enabled, so a
+    three-region run neither needs nor tracks them. Files of
+    data/walloon/grid_be/<zoning>/ unless `walloon_zones.files` overrides a kind.
+    """
+    if not config_provider("walloon_zones", "enable", default=False)(w):
+        return {}
+    zoning = config_provider("walloon_zones", "zoning", default="z11")(w)
+    base = f"data/walloon/grid_be/{zoning}"
+    files = {kind: f"{base}/zone_{kind}.csv" for kind in ("lines", "transformers", "keys", "plants")}
+    files["zones"] = f"{base}/zones.csv"
+    if os.path.exists(f"{base}/zone_hv_lines.csv"):
+        files["hv_lines"] = f"{base}/zone_hv_lines.csv"
+    custom = config_provider("walloon_zones", "files", default={})(w) or {}
+    files.update(custom)
+    out = {f"zones_{kind}": path for kind, path in files.items()}
+    out["zones_module"] = "scripts/walloon_scripts/belgian_zones.py"
+    if config_provider("walloon_zones", "zone_profiles", default=True)(w):
+        for tech in ("onwind", "solar"):
+            out[f"zones_profile_{tech}"] = resources(
+                f"belgian_zone_profiles_{zoning}_{{clusters}}_{tech}.nc"
+            )
+    return out
+
+
 def input_custom_extra_functionality(w):
     path = config_provider(
         "solving", "options", "custom_extra_functionality", default=False

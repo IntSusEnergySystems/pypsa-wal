@@ -587,6 +587,33 @@ rule add_transmission_projects_and_dlr:
         scripts("add_transmission_projects_and_dlr.py")
 
 
+rule build_belgian_zone_profiles:
+    message:
+        "Building {wildcards.technology} profiles for the Belgian zones ({wildcards.zoning})"
+    params:
+        renewable=config_provider("renewable"),
+        snapshots=config_provider("snapshots"),
+        drop_leap_day=config_provider("enable", "drop_leap_day"),
+    input:
+        availability_matrix=resources("availability_matrix_{clusters}_{technology}.nc"),
+        shapes="data/walloon/grid_be/{zoning}/zones.geojson",
+        cutout=lambda w: input_cutout(
+            w, config_provider("renewable", w.technology, "cutout")(w)
+        ),
+    output:
+        resources("belgian_zone_profiles_{zoning}_{clusters}_{technology}.nc"),
+    wildcard_constraints:
+        zoning="z[0-9]+",
+        technology="onwind|solar",
+    log:
+        logs("build_belgian_zone_profiles_{zoning}_{clusters}_{technology}.log"),
+    threads: 1
+    resources:
+        mem_mb=10000,
+    script:
+        scripts("walloon_scripts/build_belgian_zone_profiles.py")
+
+
 def input_class_regions(w):
     return {
         f"class_regions_{tech}": resources(

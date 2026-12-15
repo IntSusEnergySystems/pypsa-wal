@@ -396,6 +396,117 @@ scen_central:
       2040: 6.47
       2050: 10.0
 
+# Multinodal Belgium, first prototype (14 Dec 2026): scen_central with the
+# electricity layer of BEWAL and BEVLG split into zones (hub-and-spoke,
+# docs/transmission-granularity-plan.md §4.4). Everything else is scen_central;
+# the intra-Belgian region-pair NTC rows (BEWAL-BEVLG ceilings and the 9.6 GW
+# floor) are replaced by the zone lines and the Boucle du Hainaut corridor
+# (walloon_zones.lines.candidates). docs/logs/2026-12-14_belgian_zones_prototype.md.
+scen_central_zones:
+  walloon_zones:
+    enable: true
+    # The first NIC6 chain of 14 Dec 2026: 5 Walloon zones, HV level radial
+    # behind each zone's EHV/HV transformation, hub keyed on all electricity.
+    # (Solved with the transformation as links; equivalent when radial.)
+    zoning: z5
+    hub_key: load
+    hv_lines: false
+    zone_profiles: false
+  sector:
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
+    rooftop_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_pv_rooftop_share_scen_central.csv
+    industry_cc_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_industrial_capture_scen_central.csv
+  electricity:
+    retrofit_nuclear_once: false
+  solving:
+    agg_p_nom_limits:
+      file: data/walloon/agg_p_nom_minmax_demande_haute.csv
+  self_sufficiency:
+    self_sufficiency_constraint: true
+    mode: absolute
+    nodes:
+    - BEWAL
+    limit_twh:
+      2030: 2.94
+      2040: 6.47
+      2050: 10.0
+
+# Same as scen_central_zones with the 150/70 kV corridors between zones (OSM).
+# Its 14 Dec 2026 run (2025 only) had the EHV/HV transformation as links, which
+# the meshed HV level turned into a controllable bypass (log §7.3); the code now
+# uses PyPSA Transformers. Superseded by scen_central_z11.
+scen_central_zones_hv:
+  walloon_zones:
+    enable: true
+    zoning: z5
+    hub_key: load
+    hv_lines: true
+    zone_profiles: false
+  sector:
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
+    rooftop_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_pv_rooftop_share_scen_central.csv
+    industry_cc_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_industrial_capture_scen_central.csv
+  electricity:
+    retrofit_nuclear_once: false
+  solving:
+    agg_p_nom_limits:
+      file: data/walloon/agg_p_nom_minmax_demande_haute.csv
+  self_sufficiency:
+    self_sufficiency_constraint: true
+    mode: absolute
+    nodes:
+    - BEWAL
+    limit_twh:
+      2030: 2.94
+      2040: 6.47
+      2050: 10.0
+
+# 11 Walloon zones on the 150 kV feeding areas (Hainaut West, Mons-Soignies-
+# La Louvière and Brabant wallon HV-only), 5 Flemish provinces, Brussels; EHV/HV
+# as PyPSA Transformers; 150/70 kV corridors (OSM); zone wind and PV weather;
+# hub keyed on households, services and agriculture. Everything else is
+# scen_central. docs/logs/2026-12-14_belgian_zones_prototype.md §12.
+scen_central_z11:
+  walloon_zones:
+    enable: true
+    zoning: z11
+  sector:
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
+    rooftop_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_pv_rooftop_share_scen_central.csv
+    industry_cc_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_industrial_capture_scen_central.csv
+  electricity:
+    retrofit_nuclear_once: false
+  solving:
+    agg_p_nom_limits:
+      file: data/walloon/agg_p_nom_minmax_demande_haute.csv
+  self_sufficiency:
+    self_sufficiency_constraint: true
+    mode: absolute
+    nodes:
+    - BEWAL
+    limit_twh:
+      2030: 2.94
+      2040: 6.47
+      2050: 10.0
+
 # Renewable-cost sensitivity of the central (17 Oct 2026): the cost of renewable
 # technologies - wind, PV, hydro, geothermal, solar heat and the biogas chain (investment,
 # FOM, VOM, fuel, lifetime; list in scripts/walloon_scripts/build_flat_res_costs.py) - is held flat at
