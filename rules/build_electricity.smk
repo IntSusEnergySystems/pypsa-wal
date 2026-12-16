@@ -603,7 +603,7 @@ rule build_belgian_zone_profiles:
     output:
         resources("belgian_zone_profiles_{zoning}_{clusters}_{technology}.nc"),
     wildcard_constraints:
-        zoning="z[0-9]+",
+        zoning="z[0-9a-z]+",
         technology="onwind|solar",
     log:
         logs("build_belgian_zone_profiles_{zoning}_{clusters}_{technology}.log"),

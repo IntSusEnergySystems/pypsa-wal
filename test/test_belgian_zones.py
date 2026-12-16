@@ -17,7 +17,7 @@ the split must
    the zone ties;
 5. encode the hub key in the hub-link capacities, which is what the solve-time
    share constraint reads;
-6. build the three kinds of zones of the 11-zone zoning (two levels joined by a
+6. build the three kinds of zones of the 11-zone and Belgium-wide zonings (two levels joined by a
    PyPSA Transformer, one EHV bus, HV only) and reach HV-only zones through the
    150/70 kV corridors.
 
@@ -78,10 +78,18 @@ def split_network(extra: dict | None = None, year: int = 2025, grouping_years=(1
     return n, data, cfg
 
 
-@pytest.fixture(scope="module")
-def split():
+ZONINGS = ["z11", "zbe"]
+# Zone of the coast (Nemo, offshore) and the one-bus / HV-only zones per zoning.
+COAST = {"z11": "BEVLG_WVL", "zbe": "BEVLG_KUS"}
+ONE_BUS = {"z11": ["BEVLG_LIM"], "zbe": ["BEVLG_LIN", "BEVLG_LIS", "BEVLG_DEN"]}
+HV_ONLY = {"z11": ["BEWAL_HOW", "BEWAL_MSL", "BEWAL_BWA"],
+           "zbe": ["BEWAL_HOW", "BEWAL_MSL", "BEWAL_BWA", "BEVLG_LEU", "BEVLG_WHK"]}
+
+
+@pytest.fixture(scope="module", params=ZONINGS)
+def split(request):
     before = toy_network()
-    n, data, cfg = split_network()
+    n, data, cfg = split_network({"zoning": request.param})
     return before, n, data, cfg
 
 
@@ -123,14 +131,15 @@ def test_nothing_sited_on_hubs_and_no_dangling_bus(split):
 
 
 def test_sites_and_names(split):
-    _, n, *_ = split
+    _, n, _, cfg = split
+    coast = COAST[cfg["zoning"]]
     assert n.links.at["BEWAL nuclear-1985", "bus1"] == "BEWAL_HUW"  # Tihange
     assert n.links.at["BEWAL CCGT-1995", "bus1"] == "BEWAL_LGE"  # Seraing
     assert n.links.at["BEWAL CCGT-2025", "bus1"] == "BEWAL"  # new thermal stays on the hub
     assert n.links.at["ALEGrO", "bus0"] == "BEWAL_LGE"  # Lixhe
     assert n.links.at["ALEGrO-reversed", "bus1"] == "BEWAL_LGE"
-    assert n.links.at["Nemo", "bus1"] == "BEVLG_WVL"  # Gezelle
-    assert n.generators.at["BEVLG 0 offwind-ac-2025", "bus"] == "BEVLG_WVL"
+    assert n.links.at["Nemo", "bus1"] == coast  # Gezelle
+    assert n.generators.at["BEVLG 0 offwind-ac-2025", "bus"] == coast
     assert n.storage_units.at["BEWAL PHS", "bus"] == "BEWAL_VER"  # Coo
     assert n.links.reversed.dtype == bool
 
@@ -157,16 +166,18 @@ def test_hub_key_in_capacity(split):
 
 
 def test_three_kinds_of_zones(split):
-    _, n, data, _ = split
+    _, n, data, cfg = split
+    zoning = cfg["zoning"]
     # two levels joined by a PyPSA Transformer
     assert "BEWAL_CHA" in n.buses.index and "BEWAL_CHA HV" in n.buses.index
     t = n.transformers.loc["BEWAL_CHA EHV-HV"]
     assert (t.bus0, t.bus1) == ("BEWAL_CHA", "BEWAL_CHA HV") and t.s_nom_extendable
     assert np.isclose(t.s_nom_min, data.mva("BEWAL_CHA"))
     # one EHV bus (no transformer data)
-    assert "BEVLG_LIM" in n.buses.index and "BEVLG_LIM HV" not in n.buses.index
+    for z in ONE_BUS[zoning]:
+        assert z in n.buses.index and f"{z} HV" not in n.buses.index, z
     # HV only, reached through the 150/70 kV corridors
-    for z in ("BEWAL_HOW", "BEWAL_MSL", "BEWAL_BWA"):
+    for z in HV_ONLY[zoning]:
         assert z not in n.buses.index and f"{z} HV" in n.buses.index
         hv = n.lines[n.lines.index.str.startswith("BEZHV ") & ((n.lines.bus0 == f"{z} HV") | (n.lines.bus1 == f"{z} HV"))]
         assert len(hv) >= 2, z
@@ -262,3 +273,22 @@ def test_zone_grid_lossless_border_ties_lossy():
     bz.add_zone_grid(m, data, lossy, 2030, ntc_csv="data/walloon/ntc_2030.csv")
     bz.place_regional_assets(m, data, lossy, 2030)
     assert (m.transformers.loc[tr.index, "r"] > 0).all()
+
+
+def test_zbe_brussels_and_boucle():
+    """zbe: Brussels hangs on Halle-Vilvoorde (zones.csv `attach`), its OSM
+    corridors are not used, and the Boucle du Hainaut joins Avelgem's zone
+    (Kortrijk) to Courcelles' (Charleroi) from 2035."""
+    n, data, cfg = split_network({"zoning": "zbe"}, year=2040, grouping_years=None)
+    assert bz.brussels_zone(data, cfg) == "BEVLG_HVV"
+    bru = n.links[n.links.bus0 == "BEBRU"]
+    assert list(bru.bus1) == ["BEVLG_HVV HV"]
+    assert not ((n.lines.bus0 == "BEBRU") | (n.lines.bus1 == "BEBRU")).any()
+    assert np.isclose(n.lines.at["BEZ BEVLG_KOR-BEWAL_CHA", "s_nom_min"] * n.lines.at["BEZ BEVLG_KOR-BEWAL_CHA", "s_max_pu"], 6000.0)
+    flemish = data.of("BEVLG")
+    assert len(flemish) == 14
+    hubs = n.links[(n.links.carrier == bz.HUB_CARRIER) & (n.links.bus0 == "BEVLG")]
+    assert len(hubs) == 14
+    # z11 keeps Vlaams-Brabant
+    _, d11, c11 = split_network()
+    assert bz.brussels_zone(d11, c11) == "BEVLG_VBR"

@@ -659,3 +659,112 @@ path-dependent and should not be taken as a rule. Objectives moved by less than
   * Brussels is attached to the Vlaams-Brabant HV bus by an unconstrained link.
   * Fix: cap Brussels ground PV at a Brussels-sized potential (an
     `agg_p_nom_minmax` row, or L0).
+
+## 13. Belgium-wide zoning (`scen_central_zbe`, 15 Dec 2026)
+
+Asked for on 15 Dec: "split the rest of belgium as we did for wallonia". Two
+commits came first on branch `belgian-zones`: the prototype as it stood
+(`da308f7b`), then the Brussels PV cap (`c651eb94`, committed untested on request).
+
+### 13.1 Brussels PV cap
+
+`data/walloon/custom_potentials.csv`: `BEBRU,solar,p_nom_max,0,MW` for 2030–2050.
+* Brussels-Capital has no land for ground-mounted PV; its PV is rooftop (carrier
+  `solar rooftop`, not capped).
+* The 7.07 GW potential the 11-zone run used (§12.5) comes from the `BEBRU`
+  Voronoi region, which is larger than the Brussels-Capital Region (plan §4.2).
+* The three-region runs never build it, so the cap does not change them.
+* Only the central potentials file has the rows. The per-scenario copies do not,
+  since no zonal scenario uses them.
+
+### 13.2 Zoning `zbe`
+
+Same method as Wallonia: arrondissements grouped around their 380/220 kV nodes,
+i.e. the 150 kV feeding areas. The zones were chosen after listing, per Flemish
+arrondissement:
+* its JAO nodes, its 2018 EHV/HV transformers and its OSM 150/70 kV corridors;
+* its EIGL load.
+
+The Walloon part is the 11 zones of `z11`, unchanged: identical corridors, HV
+corridors and transformers.
+
+| Zone | Arrondissements | 380/220 kV nodes | Kind | Transformers 2018 |
+|---|---|---|---|---|
+| BEVLG_ANT | Antwerpen | Zandvliet, Lillo, Massenhoven | two levels | 1 505 MVA |
+| BEVLG_MEC | Mechelen | Lint | two levels | 900 |
+| BEVLG_KEM | Turnhout | Meerhout | two levels | 965 |
+| BEVLG_LIN | Maaseik | Van Eyck | one bus | none in the list |
+| BEVLG_LIS | Hasselt, Tongeren | André Dumont, Zutendaal | one bus | none in the list |
+| BEVLG_LEU | Leuven | — | HV only | — |
+| BEVLG_HVV | Halle-Vilvoorde | Bruegel, Verbrande Brug, Drogenbos, Mekingen | two levels | 2 615 |
+| BEVLG_DEN | Dendermonde, Aalst | Buggenhout | one bus | none in the list |
+| BEVLG_WAS | Sint-Niklaas | Doel, Kallo, Liefkenshoek, Mercator | two levels | 1 155 |
+| BEVLG_GNT | Gent, Eeklo | Rodenhuize, Horta, Eeklo Noord | two levels | 900 |
+| BEVLG_KOR | Kortrijk, Oudenaarde | Avelgem | two levels | 1 005 |
+| BEVLG_ROE | Roeselare, Tielt | Izegem | two levels | 950 |
+| BEVLG_KUS | Brugge, Oostende | Stevin, Gezelle, Maerlant | two levels | 1 110 |
+| BEVLG_WHK | Ieper, Diksmuide, Veurne | — | HV only | — |
+
+* **Roles from the data.**
+  * Nemo and offshore wind land in the coast zone (Gezelle, Stevin).
+  * Doel (2.8 GW) is in Waasland.
+  * The Boucle du Hainaut joins Kortrijk (Avelgem) to Charleroi (Courcelles).
+* **Brussels** stays one node. It is a single arrondissement, and OSM maps only
+  850 MVA of 150/36 kV links into it (mostly underground cable), far below what it
+  draws. Its node is linked to the HV bus of Halle-Vilvoorde, the zone of the
+  380/150 kV stations around it; in `z5`/`z11` it was Vlaams-Brabant. The
+  attachment is now data: column `attach` of `zones.csv`, read by
+  `belgian_zones.brussels_zone`; `walloon_zones.brussels.zone` still overrides it.
+* **150/70 kV corridors.** 26 Flemish or Flemish–Walloon corridors are used; the
+  Brussels one is not, since Brussels is linked. 7 Flemish ones below 150 MVA
+  were dropped, as were the 6 Walloon ones in z11.
+* **Hub key** `load_oth`, as for Wallonia. Industry is therefore spread like
+  households. Antwerpen holds 28.5 % of the raster's Flemish industrial electricity
+  but gets 17.2 % of the Flemish hub. This is the known industry-key gap (plan
+  pending item 3), now larger.
+* **Not modelled: Ventilus** (Stevin–Izegem–Avelgem). There is no sourced floor
+  or date in the repo, and a zero-capacity candidate line would still tie the
+  angles of its two ends. The coast zone can extend its existing 380 kV corridors
+  to Gent and Eeklo (5.2 GVA, about 3.6 GW usable) at the normal cost, so the
+  need shows as builds there.
+
+### 13.3 Code and tests
+
+* `build_belgian_zones_data.py --zoning zbe` writes `data/walloon/grid_be/zbe/`.
+* Rule `build_belgian_zone_profiles`: the wildcard `zoning="z[0-9]+"` did not
+  match `zbe`, and the first remote prepare stopped on the missing profiles. It
+  is now `z[0-9a-z]+`.
+* Scenario `scen_central_zbe` = `scen_central_z11` with `zoning: zbe`; overlay
+  `config/config.walloon_zbe_test.yaml`.
+* `test/test_belgian_zones.py`: the general tests run on both z11 and zbe, plus
+  `test_zbe_brussels_and_boucle`. 20 pass.
+
+### 13.4 NIC6: prepare, real-network checks, chain
+
+* **Prepare** (`nic5.sh prepare-remote`, one 32-core job): 102 steps in 14 min,
+  10 GB peak. The first attempt (job 158836) stopped on the profile wildcard
+  (13.3).
+* **Mean onshore capacity factor of the Flemish zones** (2010 weather):
+  Coast 0.360, Gent–Eeklo and Westhoek 0.280, Roeselare 0.267; the rest
+  0.21–0.26, with Maaseik lowest at 0.212.
+* **Checks on the real 2025 base-year network** (`cluster/logs/check_zbe.py`),
+  against the three-region `scen_central`:
+  * Regional totals: 88 compared (VRE capacity and potential, nuclear, CCGT, OCGT,
+    CHP, storage), 0 differ.
+  * Buses and connectivity: no dangling bus; the 42 zone buses form one AC
+    sub-network, and the three regional hubs are reached only through links.
+  * Lines and transformers: 60 internal corridors and 17 transformers with r = 0,
+    7 border ties with r > 0.
+  * Hubs and nuclear: hub links BEWAL 11, BEVLG 14; Doel in Waasland, Tihange in
+    Huy–Waremme.
+* **Brussels PV cap.** It is not in the prepared 2030 network (7 070 MW potential
+  there). In a myopic run `update_BEWAL_potentials` runs in
+  `add_existing_baseyear` and `add_brownfield`; the `prepare_sector_network` call
+  is for overnight runs only. It is checked on the 2030–2050 brownfield networks
+  of the chain.
+* **One-week LP of 2025** (Gurobi, 8 threads; numerics check only): 713 k rows,
+  +11 % on z11's week. Optimal in 328 barrier iterations, 130 s (z11's week:
+  397 iterations, 170 s). 7 of 67 Belgian corridors are at their limit.
+* **Chain.** The dry run listed `add_brownfield` ×3 and solves ×4. Launched
+  15 Dec 08:13: 40 cores / 75 000 MB, `SOLVE_RUNTIME=300`. The 2025 solve's
+  planned start is 10:03.

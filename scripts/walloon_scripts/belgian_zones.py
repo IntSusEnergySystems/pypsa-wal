@@ -85,7 +85,9 @@ DEFAULTS = {
     # 150/70 kV corridors between zones (OSM, assumed ratings), fixed AC lines
     # between HV-level buses. Needed by HV-only zones.
     "hv_lines": True,
-    "brussels": {"zone": "BEVLG_VBR", "p_nom": BIG},
+    # Brussels stays one node, linked to the HV bus of `zone`. None: the zone
+    # in the `attach` column of zones.csv (zbe: Halle-Vilvoorde), else BEVLG_VBR.
+    "brussels": {"zone": None, "p_nom": BIG},
     # Losses on the Belgian zone grid (corridors between zones and EHV/HV
     # transformers). Off: with `solving.options.transmission_losses` the loss
     # variable is bounded only by r * (s_max_pu * s_nom_max)^2, i.e. by the
@@ -216,6 +218,19 @@ def zone_files(input_obj, cfg: dict) -> dict:
         if got:
             out[f"profile_{carrier}"] = got
     return out
+
+
+def brussels_zone(data: ZoneData, cfg: dict) -> str | None:
+    """Zone whose HV bus the Brussels node is linked to: the configured one, else
+    the `attach` column of zones.csv, else Vlaams-Brabant (z5 / z11 data)."""
+    zone = (cfg.get("brussels") or {}).get("zone")
+    if not zone and "attach" in data.zones and "BEBRU" in data.zones.index:
+        zone = str(data.zones.at["BEBRU", "attach"] or "")
+        zone = "" if zone == "nan" else zone
+    zone = zone or "BEVLG_VBR"
+    if zone not in data.zones.index:
+        raise ValueError(f"walloon_zones.brussels.zone {zone!r} is not a zone of {cfg.get('zoning')}")
+    return zone
 
 
 def annuity(rate: float, lifetime: float) -> float:
@@ -369,12 +384,13 @@ def add_zone_grid(n, data: ZoneData, cfg: dict, year: int, ntc_csv: str | None =
                     logger.warning("Zone %s has no EHV/HV transformer data: one bus for both levels.", z)
 
     bru = cfg["brussels"]
-    if "BEBRU" in n.buses.index and bru.get("zone"):
+    bru_zone = brussels_zone(data, cfg)
+    if "BEBRU" in n.buses.index and bru_zone:
         n.add(
             "Link",
-            f"BEBRU-{data.hv_bus(bru['zone'])}",
+            f"BEBRU-{data.hv_bus(bru_zone)}",
             bus0="BEBRU",
-            bus1=data.hv_bus(bru["zone"]),
+            bus1=data.hv_bus(bru_zone),
             carrier=HVLINK_CARRIER,
             p_nom=float(bru.get("p_nom", BIG)),
             p_min_pu=-1.0,

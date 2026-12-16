@@ -45,13 +45,17 @@ Run (light, < 1 GB RAM)::
     PYTHONPATH=. python scripts/walloon_scripts/build_belgian_zones_data.py --zoning z5
 
 Zones are groups of NUTS3 arrondissements inside one region (``ZONINGS``), a first
-cut rather than the constrained clustering of plan §4.4. Two zonings:
+cut rather than the constrained clustering of plan §4.4. Three zonings:
 
 ``z5``   5 Walloon zones, each with at least one 380/220 kV node (first prototype,
          HV level radial behind each zone's EHV/HV transformation)
 ``z11``  11 Walloon zones following the 150 kV feeding areas. Three of them
          (Hainaut West, Mons–Soignies–La Louvière, Brabant wallon) hold no
          380/220 kV node and exist only through the 150/70 kV corridors.
+         Flanders by province (5 zones).
+``zbe``  the 11 Walloon zones and 14 Flemish zones on the same principle
+         (Leuven and the Westhoek HV-only). Brussels-Capital, a single
+         arrondissement, stays one node attached to Halle-Vilvoorde.
 
 Outputs go to ``data/walloon/grid_be/<zoning>/``. The builder fails if a Belgian
 zone cannot be reached through EHV lines, transformers and HV corridors.
@@ -111,7 +115,35 @@ ZONINGS = {
         **FLANDERS_BRUSSELS,
     },
 }
+# zbe: Flanders at the Walloon granularity, on its 150 kV feeding areas (15 Dec
+# 2026): arrondissements grouped around their 380/220 kV nodes. Leuven and the
+# Westhoek hold no 380/220 kV node (HV-only); Dendermonde-Aalst (Buggenhout) and
+# the two Limburg zones have no transformer in the 2018 list (one bus for both
+# levels). Brussels-Capital is one arrondissement: it stays one node.
+WALLONIA_11 = {z: v for z, v in ZONINGS["z11"].items() if z.startswith("BEWAL")}
+ZONINGS["zbe"] = {
+    **WALLONIA_11,
+    "BEVLG_ANT": ("BEVLG", "Antwerpen, port (Zandvliet, Lillo, Massenhoven)", ["BE211"]),
+    "BEVLG_MEC": ("BEVLG", "Mechelen (Lint)", ["BE212"]),
+    "BEVLG_KEM": ("BEVLG", "Kempen: Turnhout (Meerhout)", ["BE213"]),
+    "BEVLG_LIN": ("BEVLG", "Limburg North: Maaseik (Van Eyck)", ["BE225"]),
+    "BEVLG_LIS": ("BEVLG", "Limburg South: Hasselt, Tongeren (André Dumont, Zutendaal)", ["BE224", "BE223"]),
+    "BEVLG_LEU": ("BEVLG", "Leuven", ["BE242"]),
+    "BEVLG_HVV": ("BEVLG", "Halle-Vilvoorde (Bruegel, Verbrande Brug, Drogenbos, Mekingen)", ["BE241"]),
+    "BEVLG_DEN": ("BEVLG", "Dendermonde, Aalst (Buggenhout)", ["BE232", "BE231"]),
+    "BEVLG_WAS": ("BEVLG", "Waasland: Sint-Niklaas (Doel, Kallo, Mercator)", ["BE236"]),
+    "BEVLG_GNT": ("BEVLG", "Gent, Eeklo (Rodenhuize, Horta, Eeklo Noord)", ["BE234", "BE233"]),
+    "BEVLG_KOR": ("BEVLG", "Kortrijk, Oudenaarde (Avelgem)", ["BE254", "BE235"]),
+    "BEVLG_ROE": ("BEVLG", "Roeselare, Tielt (Izegem)", ["BE256", "BE257"]),
+    "BEVLG_KUS": ("BEVLG", "Coast: Brugge, Oostende (Stevin, Gezelle; offshore, Nemo)", ["BE251", "BE255"]),
+    "BEVLG_WHK": ("BEVLG", "Westhoek: Ieper, Diksmuide, Veurne", ["BE253", "BE252", "BE258"]),
+    "BEBRU": ("BEBRU", "Brussels-Capital (one node, attached to Halle-Vilvoorde)", ["BE100"]),
+}
+# Zone whose HV bus the Brussels node is linked to (belgian_zones `brussels`):
+# the zone of the 380/150 kV stations around Brussels. Written to zones.csv.
+BRUSSELS_ATTACH = {"z5": "BEVLG_VBR", "z11": "BEVLG_VBR", "zbe": "BEVLG_HVV"}
 ZONES = ZONINGS["z11"]  # set from --zoning in main()
+ZONING = "z11"
 
 # Roles derived from the substations (zone of the named node).
 DC_LANDINGS = {"ALEGRO CONVERTOR STATION": "DE", "GEZELLE": "GB"}  # Nemo lands at Gezelle
@@ -659,7 +691,8 @@ def connectivity(zones, lines, trafo, hv_lines) -> list[str]:
     if hv_lines is not None and not hv_lines.empty:
         for _, l in hv_lines.iterrows():
             g.add_edge(f"{l.bus0} HV", f"{l.bus1} HV")
-    g.add_edge("BEBRU HV", "BEVLG_VBR HV")  # belgian_zones `brussels` link
+    if "BEBRU" in zones.index:  # belgian_zones `brussels` link
+        g.add_edge("BEBRU HV", f"{BRUSSELS_ATTACH[ZONING]} HV")
     for c in ("FR", "NL", "LU", "DE", "GB"):
         g.add_edge(c, "abroad")
     reach = nx.node_connected_component(g, "abroad") if "abroad" in g else set()
@@ -691,7 +724,7 @@ def roles(zones, subs, lines):
 
 
 def main():
-    global ZONES
+    global ZONES, ZONING
     logging.basicConfig(level=logging.INFO)
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--zoning", choices=sorted(ZONINGS), default="z11")
@@ -700,6 +733,7 @@ def main():
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args()
     ZONES = ZONINGS[args.zoning]
+    ZONING = args.zoning
     args.out = args.out or OUT / args.zoning
     args.out.mkdir(parents=True, exist_ok=True)
 
@@ -724,6 +758,9 @@ def main():
     if hv_lines.empty:
         logger.warning("No OSM HV lines (%s): zone HV levels stay radial.", osm)
     zones, lines = roles(zones, subs, lines)
+    zones["attach"] = ""
+    if "BEBRU" in zones.index:
+        zones.loc["BEBRU", "attach"] = BRUSSELS_ATTACH[ZONING]
     cut = connectivity(zones, lines, trafo, hv_lines)
     if cut:
         raise ValueError(f"zones not connected to the rest of the grid: {cut}")

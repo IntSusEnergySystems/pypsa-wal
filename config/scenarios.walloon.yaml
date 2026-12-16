@@ -507,6 +507,40 @@ scen_central_z11:
       2040: 6.47
       2050: 10.0
 
+# Belgium-wide zoning (15 Dec 2026): the 11 Walloon zones and 14 Flemish zones on
+# their 150 kV feeding areas (Leuven and the Westhoek HV-only; Limburg and
+# Dendermonde-Aalst one bus, no transformer data); Brussels one node attached to
+# Halle-Vilvoorde. Everything else as scen_central_z11.
+# docs/logs/2026-12-14_belgian_zones_prototype.md section 13.
+scen_central_zbe:
+  walloon_zones:
+    enable: true
+    zoning: zbe
+  sector:
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
+    rooftop_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_pv_rooftop_share_scen_central.csv
+    industry_cc_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_industrial_capture_scen_central.csv
+  electricity:
+    retrofit_nuclear_once: false
+  solving:
+    agg_p_nom_limits:
+      file: data/walloon/agg_p_nom_minmax_demande_haute.csv
+  self_sufficiency:
+    self_sufficiency_constraint: true
+    mode: absolute
+    nodes:
+    - BEWAL
+    limit_twh:
+      2030: 2.94
+      2040: 6.47
+      2050: 10.0
+
 # Renewable-cost sensitivity of the central (17 Oct 2026): the cost of renewable
 # technologies - wind, PV, hydro, geothermal, solar heat and the biogas chain (investment,
 # FOM, VOM, fuel, lifetime; list in scripts/walloon_scripts/build_flat_res_costs.py) - is held flat at

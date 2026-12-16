@@ -1,0 +1,7 @@
+# Overlay for the Belgium-wide zonal test (15 Dec 2026): 11 Walloon + 14 Flemish
+# zones, Brussels one node. Merged after config/config.walloon.yaml; solved in
+# /scratch/ulg/thermlab/squoilin/pypsa-wal-zones next to scen_central and
+# scen_central_z11. Log: docs/logs/2026-12-14_belgian_zones_prototype.md section 13.
+run:
+  name:
+  - scen_central_zbe
