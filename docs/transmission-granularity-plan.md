@@ -11,12 +11,12 @@ to (1) find where it congests, (2) cost the reinforcements each scenario needs a
 check that they can be delivered, HV transformers included, without losing the
 sector-coupled TIMES soft-link or making a scenario batch too slow to run on NIC6.
 
-## Status, 15 Dec 2026
+## Status, 16 Dec 2026
 
 *Where the plan stands. Measurements and results are in the run log
 [`logs/2026-12-14_belgian_zones_prototype.md`](logs/2026-12-14_belgian_zones_prototype.md)
-(§1–§10: 5-zone run; §12: 11-zone run). **Nothing is committed yet**: code and data
-are in the working tree.*
+(§1–§10: 5-zone run; §12: 11-zone run; §13: Belgium-wide run). Committed on branch
+`belgian-zones` (not pushed).*
 
 The work did not follow the order of §10. An L2 prototype (P3) came first, built on
 public data only (part of P1). L0 (P0) and L1 (P2) have not started.
@@ -25,7 +25,7 @@ public data only (part of P1). L0 (P0) and L1 (P2) have not started.
 
 **Data (part of P1).**
 * Belgian zone dataset built by `scripts/walloon_scripts/build_belgian_zones_data.py`
-  into `data/walloon/grid_be/{z5,z11}/`: zones, inter-zone corridors, EHV/HV
+  into `data/walloon/grid_be/{z5,z11,zbe}/`: zones, inter-zone corridors, EHV/HV
   transformers, hub keys, plant sites, 150/70 kV corridors, shapes. Sources: JAO grid
   model (≥ 220 kV lines and ratings), Elia 2018 static grid data (transformer MVA per
   substation), Elia hosting-capacity map, Elia open data (PV and wind fleets), JRC EIGL
@@ -39,19 +39,20 @@ public data only (part of P1). L0 (P0) and L1 (P2) have not started.
 
 **L2 hub-and-spoke model (P3).** `scripts/walloon_scripts/belgian_zones.py`, config
 block `walloon_zones` (off by default), hooks in `prepare_sector_network`,
-`add_existing_baseyear`, `add_brownfield` and `solve_network`; 12 tests in
-`test/test_belgian_zones.py`; report script `zones_report.py`. Against §4.4:
+`add_existing_baseyear`, `add_brownfield` and `solve_network`; 21 tests in
+`test/test_belgian_zones.py` (on z11 and zbe); report script `zones_report.py`.
+Against §4.4:
 
 | §4.4 item | State |
 |---|---|
-| Zones | 17: **11 Walloon** on the 150 kV feeding areas (Hainaut West, Mons–Soignies, Charleroi–Thuin, Brabant wallon, Namur, Dinant, Huy–Waremme, Liège, Verviers, North Ardenne, South Ardenne; the first three are HV-only), **5 Flemish provinces**, **Brussels as one node**. They replace the illustrative 6-zone table of §4.4. They are NUTS3 groups, not the constrained clustering of the L1 graph. |
+| Zones | `zbe` (current): 26. **11 Walloon** on the 150 kV feeding areas (Hainaut West, Mons–Soignies, Charleroi–Thuin, Brabant wallon, Namur, Dinant, Huy–Waremme, Liège, Verviers, North Ardenne, South Ardenne; the first three are HV-only), **14 Flemish** on the same principle (Antwerpen, Mechelen, Kempen, Limburg North and South, Leuven, Halle-Vilvoorde, Dendermonde–Aalst, Waasland, Gent–Eeklo, Kortrijk–Oudenaarde, Roeselare–Tielt, Coast, Westhoek; Leuven and the Westhoek HV-only), **Brussels as one node** attached to Halle-Vilvoorde. `z11` keeps Flanders by province. They replace the illustrative 6-zone table of §4.4. They are NUTS3 groups, not the constrained clustering of the L1 graph. |
 | Step 1, zone buses | done: zone buses carry `location` = region, so everything that groups by region is unchanged |
 | Step 2, sited assets | done for VRE (incl. brownfield, split with signed headroom), thermal and nuclear existing at the base year (by plant site), interconnectors (ALEGrO → Liège, Nemo and offshore → West-Vlaanderen). **Not done**: utility batteries and electrolysers stay on the hub |
 | Step 3, fixed loads by key | **not done**: industry is spread with the hub key. The JRC industry layer is not credible below province level |
 | Step 4, hub with share constraint | done: one hub per region, one key (households, services, agriculture) |
 | Step 5, inter-zone lines | done: aggregated JAO corridors, plus 20 fixed OSM 150/70 kV corridors (ratings assumed). **Not done**: derating to L1 transfer capacities (no L1) |
 | Transformers (§6.2) | done: one PyPSA `Transformer` per zone with both levels, extendable (20 k€/MVA), carried forward between horizons. The national supply cap is coded (`transformers.supply_cap_mva_per_year`) but has not been run |
-| Committed regime (§3) | internal corridors cost 10× until 2030 (a penalty, not a ban); Boucle du Hainaut is a candidate from 2035 (so from the 2040 horizon) with the 6 GW floor |
+| Committed regime (§3) | internal corridors cost 10× until 2030 (a penalty, not a ban). Projects as 6 GW usable floors: the Boucle du Hainaut from 2035, and in zbe Ventilus from 2031 (a new Coast–Roeselare corridor, plus a floor on the existing Roeselare–Kortrijk one). Both act from the 2040 horizon |
 
 **Runs** (NIC6, 1 h, 2025–2050, each against `scen_central` solved with the same code):
 * `scen_central_zones` (5 Walloon zones, radial HV): full chain. LP +10 %, same chain
@@ -79,6 +80,18 @@ block `walloon_zones` (off by default), hooks in `prepare_sector_network`,
     and a never-loaded 3.1 GVA transformer in 2050. Fixed by
     `walloon_zones.internal_losses: false` (r = 0 inside the zone grid; border
     ties keep their losses). That chain is kept as `scen_central_z11_lossy`.
+* `scen_central_zbe` (Belgium-wide, 11 + 14 zones), first chain **without
+  Ventilus** (log §13.5, kept as `scen_central_zbe_noventilus`):
+  * Compute: LP +30 to +35 % rows on the three-region one (+11 % on z11); 3.5 h
+    of barrier (three-region 3.7 h), peak 53.5 GiB. It fits the production
+    overlay.
+  * Objective: +0.012 / +0.146 / +0.640 / +0.351 % per horizon.
+  * Flemish congestion appears from 2030, e.g. the Dendermonde–Halle-Vilvoorde
+    150/70 kV corridor at its limit 1 708 h.
+  * Without Ventilus the coast cannot evacuate offshore wind in 2040: −7.1 TWh,
+    even after +4.8 GW on Gent–Coast. Hence the second chain (Ongoing).
+  * Flemish EHV/HV transformation reaches 20.1 GVA in 2050 (z11 17.8).
+  * The Brussels PV cap works: no Brussels ground PV.
 
 **P3 gate.** "LP within +25 %": met (11 zones: +20 to +22 % rows; the chain
 solves faster than the three-region one). "Regional results within tolerance where
@@ -90,7 +103,12 @@ prototype.
 
 ### Ongoing
 
-Nothing is running. All NIC6 jobs ended 15 Dec at 03:13.
+* `scen_central_zbe` with Ventilus (log §13.6).
+  * The 2025 and 2030 networks are identical to the first chain's, so those
+    results are reused (touched); only 2040 and 2050 are solved.
+  * Prepare job queued on 16 Dec (planned start 00:28), then the two solves.
+    Smaller requests gave no earlier start, and NIC5 would need a full sync and
+    prepare.
 
 ### Pending
 
@@ -110,7 +128,8 @@ Roughly in order of value:
      ground-PV potential.
    * The 11-zone run builds all of it by 2050 (0 in the three-region run): zone
      weather and zone prices make Brussels PV as valuable as Antwerpen's.
-   * Quick fix before L0: cap Brussels ground PV (an `agg_p_nom_minmax` row).
+   * Done as a stopgap (15 Dec): `BEBRU,solar,p_nom_max,0` from 2030 in
+     `custom_potentials.csv`. L0 should replace it.
 5. **L1 grid check (P2), not started.** It should supply the zone-to-zone transfer
    capacities, the zone cost adders (P4) and the constrained clustering of the zones.
 6. **Data.**
@@ -124,24 +143,27 @@ Roughly in order of value:
    `network_cost_report.py` and the ClimAct extraction have not been run on them.
    Check before any publication.
 8. **P4 variants**: transformer supply cap and slip.
-9. **Flanders (and Brussels) at the Walloon granularity**, estimated on 14 Dec:
-   * Zones: about 12–15 Flemish zones; no new mechanism.
-   * Effort: about half a day of code, plus 1–2 days of data checks and an industry
-     key. The key is the critical gap: Antwerp port, Ghent steel, Genk.
-   * NIC6: LP about +40 % on the three-region one (≈ 38 M rows), 60–70 GiB, 1.5–3×
-     the time per horizon. A 14-scenario batch would take two nights instead of one.
-   * Brussels is better kept as one node: the data are weakest there and it has
-     almost no generation to site.
+9. **Hub key per flow direction.** Zonal nodal prices are often negative: in
+   2050 of zbe, Dendermonde 1 780 h, Waasland 1 458 h, Antwerpen 1 355 h, and a
+   few HV buses down to −1 372 €/MWh. The single-key hub forces each zone to
+   absorb its load share of any hub surplus (plan §4.4, "one key per hub").
+   * Needed: a formulation with an export key (rooftop PV) that still prevents
+     the hub from bypassing the grid.
+   * Side effect to remove: the border ties, which keep their losses, dump
+     energy at negative-price nodes (Antwerpen–NL 0.34 TWh in 2050, capped by
+     the tie's full-load loss). Alternative: lossless ties.
+   * Industry key (item 3) is more pressing in Flanders: Antwerpen holds 28.5 %
+     of Flemish industrial electricity but gets 17.2 % of the hub.
 10. **Check the 5-zone run for the same loss dumping** (its Luxembourg zone), or
     retire it in favour of the 11-zone run.
-11. **Commit** the prototype on a branch (when asked).
+11. **Push / merge** branch `belgian-zones` (when asked).
 
 ### Decisions of §12, where they stand
 
 1. *Scope*: an L2 prototype was built first. Still open: L1 next (the go/no-go) or
    more L2 (items 1–3, 9).
-2. *All of Belgium at zone level*: yes, coarsely (Flanders by province, Brussels one
-   node). Refining Flanders is item 9.
+2. *All of Belgium at zone level*: yes. Flanders at the Walloon granularity
+   (zbe, 14 zones); Brussels one node.
 3. to 5. Open.
 
 ---
