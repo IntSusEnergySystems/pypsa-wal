@@ -768,3 +768,100 @@ corridors and transformers.
 * **Chain.** The dry run listed `add_brownfield` ×3 and solves ×4. Launched
   15 Dec 08:13: 40 cores / 75 000 MB, `SOLVE_RUNTIME=300`. The 2025 solve's
   planned start is 10:03.
+
+### 13.5 First chain (no Ventilus): timings and results
+
+Solved 15 Dec 09:02–15:36, plain settings. The 2030–2050 solves waited 1–2 h
+each for a node, even with 3 h limits. Kept on NIC6 as
+`results/walloon/scen_central_zbe_noventilus`. Zone report copied to
+`/sylvain/mount/pypsa-wal-data/tmp/zones_test/nic6_zbe/`.
+
+| Horizon | LP rows (vs three-region) | presolved rows | barrier iterations / time | job / MaxRSS | objective (vs three-region; z11) |
+|---|---|---|---|---|---|
+| 2025 | 37.21 M (+35 %) | 9.00 M | 373 / 5 163 s | 1 h 31 / 53.5 GiB | 3.32669532e11 (+0.012 %; z11 +0.021 %) |
+| 2030 | 38.18 M (+34 %) | 9.16 M | 272 / 3 271 s | 59 min / 51.9 GiB | 3.74804469e11 (+0.146 %; +0.141 %) |
+| 2040 | 35.39 M (+32 %) | 9.33 M | 187 / 2 041 s | 38 min / 52.6 GiB | 2.63683802e11 (+0.640 %; +0.580 %) |
+| 2050 | 34.67 M (+30 %) | 9.37 M | 200 / 2 171 s | 41 min / 51.8 GiB | 2.86259887e11 (+0.351 %; +0.048 %) |
+| chain | | | 12 646 s = 3.5 h (three-region 3.7 h, z11 2.6 h) | peak 53.5 GiB | |
+
+The Belgium-wide zoning fits the production overlay (40 cores, 75 000 MB) with
+the same peak memory as the three-region chain, and its barrier time is of the
+same order.
+
+**Results against the three-region run.**
+
+* **2030 (committed grid).** Besides the Aubange ties (South Ardenne–LU 7 137 h,
+  –FR 1 968 h), the Flemish split shows its own congestion:
+
+  | Corridor | Hours at limit |
+  |---|---|
+  | Dendermonde–Halle-Vilvoorde, 150/70 kV (950 MVA) | 1 708 |
+  | Limburg North–Liège (+205 MW at 10× cost) | 562 |
+  | Halle-Vilvoorde–Charleroi | 466 |
+  | Roeselare–Westhoek, 150/70 kV | 459 |
+  | Limburg South–Huy | 427 |
+  | Leuven–Huy, 150/70 kV | 353 |
+
+  Walloon CCGT +2.4 TWh, Flemish CCGT +0.34 TWh.
+* **2040: the coast cannot evacuate offshore wind.**
+  * The Gent–Coast corridor is built from 5.2 to 10.0 GVA (+4.8 GW), and Flemish
+    internal builds total 5.9 GW.
+  * Offshore generation is still 7.1 TWh below the three-region run (25.3 vs
+    32.4 TWh), because the only route out of the coast zone is Gent: Ventilus is
+    missing (13.6).
+  * Flemish EHV/HV transformation 15.5 GVA (z11 13.2), Walloon 10.0 (z11 10.9).
+* **2050.**
+  * Builds: Flemish internal corridors +3.0 GW, Walloon +3.2 GW, Flemish–Walloon
+    +1.6 GW, ties +4.9 GW.
+  * Generation: offshore −1.6 TWh, Walloon onwind −2.1 TWh.
+  * Transformation: Flemish 20.1 GVA (z11 17.8), Walloon 11.5 GVA (z11 12.6).
+  * Curtailment: Huy–Waremme and South Ardenne 23 %, Verviers 19 %, Westhoek 11 %,
+    coast 5 %.
+* **Brussels PV cap:** `BEBRU 0 solar-<year>` has `p_nom_max` 0 in the 2030, 2040
+  and 2050 brownfield networks. No Brussels ground PV is built.
+* **Negative nodal prices spread to Flanders** (2050, hours below zero):
+  * Dendermonde 1 780, Huy–Waremme HV 1 463, Waasland 1 458, Antwerpen 1 355,
+    South Ardenne 1 249, Mechelen 1 181, coast HV 811.
+  * A few HV buses reach extreme values (coast HV −1 372 €/MWh, Waasland HV
+    −954 €/MWh). The hub share is the likely cause. Its equality distributes the
+    hub's flow by the load key in both directions, so a congested zone must also
+    absorb its share when the hub pushes power out. Plan §4.4 lists this as a
+    known approximation ("one key per hub").
+* **Residual loss dumping on a border tie.** Border ties keep their losses. In
+  2050 the Antwerpen–NL tie loses 344 GWh more than the tangent lower bound, in
+  the 1 180 h when Antwerpen's price is negative (0 in 2030).
+  * The excess is capped by the tie's physical full-load loss, about 400 MW: r of
+    the regional BE–NL border, over its 147 km length, at the NTC-bounded
+    `s_nom_max` of 8.3 GVA.
+  * It does not drive builds: the +2.4 GW on this tie is the same in z11.
+  * Options: lossless ties, or a key per flow direction on the hub (fewer
+    negative prices).
+
+### 13.6 Ventilus, and the second chain
+
+Sourced from Elia: the project page, and the Ventilus press release of 30 Oct
+2025.
+* 380 kV, 82 km, Zeebrugge (Stevin)–Izegem–Avelgem, 6 GW.
+* Planned in service "in the course of 2029–2030"; permits were still under
+  public consultation in Nov 2025.
+
+Modelled like the Boucle du Hainaut: a 6 GW usable floor from 2031, so from the
+2040 horizon.
+* `BEZ BEVLG_KUS-BEVLG_ROE` (Stevin–Izegem, 55 km) is a new candidate corridor.
+* Izegem–Avelgem already exists at 380 kV in the JAO model (2.4 GVA), so
+  `BEZ BEVLG_KOR-BEVLG_ROE` gets the floor. `build_belgian_zones_data.roles` now
+  writes floors onto existing corridors (columns `from_year`,
+  `floor_usable_mw`). It skips a project whose two ends fall in one zone, so z5
+  and z11 are unchanged. `belgian_zones._apply_line_rules` applies every floor.
+* New test `test_zbe_ventilus_from_2031`; 21 tests pass.
+
+**Second chain.** The first chain was copied to `scen_central_zbe_noventilus`.
+* Ventilus only acts from 2031, so the 2025 and 2030 networks are identical to
+  the first chain's. After the remote prepare (job 164067), the 2025 and 2030
+  results are touched, not re-solved, and only 2040 and 2050 are solved.
+* The launch is gated on a dry run listing exactly 2 `add_brownfield` and 2
+  solves.
+* Queue on 16 Dec at 22:50: the 32-core prepare had a planned start at 00:28.
+  * Fewer cores (8 or 16) or a 30–45 min limit gave no earlier start.
+  * A move to NIC5 would mean syncing the run and redoing its prepare, which is
+    longer than the wait.

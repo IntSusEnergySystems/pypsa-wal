@@ -150,9 +150,19 @@ DC_LANDINGS = {"ALEGRO CONVERTOR STATION": "DE", "GEZELLE": "GB"}  # Nemo lands 
 OFFSHORE_NODE = "STEVIN"
 # Boucle du Hainaut: new 380 kV Avelgem–Courcelles, 2032–33 in Elia's latest
 # plan, i.e. in the 2040 horizon of the 10-year chain (plan §3), floor 6 GW usable.
+# Ventilus: 380 kV Zeebrugge (Stevin) - Izegem - Avelgem, 82 km, 6 GW, in service
+# "in the course of 2029-2030" per Elia (project page; press release 30 Oct 2025,
+# permits still under consultation), so taken from 2031 = the 2040 horizon.
+# Izegem-Avelgem already exists at 380 kV in the JAO model: there Ventilus is a
+# floor on the existing corridor. Both ends in one zone (z5, z11: West-Vlaanderen)
+# -> nothing to add.
 CANDIDATES = [
     dict(a="AVELGEM", b="COURCELLES", from_year=2035, floor_usable_mw=6000.0, length=85.0,
          x_per_km=0.125, label="Boucle du Hainaut (Avelgem-Courcelles, 2 x 380 kV)"),
+    dict(a="STEVIN", b="IZEGEM", from_year=2031, floor_usable_mw=6000.0, length=55.0,
+         x_per_km=0.125, label="Ventilus (Stevin-Izegem, new 380 kV)"),
+    dict(a="IZEGEM", b="AVELGEM", from_year=2031, floor_usable_mw=6000.0, length=27.0,
+         x_per_km=0.125, label="Ventilus (Izegem-Avelgem, existing corridor reinforced)"),
 ]
 
 # Provinces of ods031/ods032 -> NUTS3 codes (2021).
@@ -710,14 +720,28 @@ def roles(zones, subs, lines):
             zones.loc[z, "dc_landing"] = (zones.at[z, "dc_landing"] + " " + country).strip()
     zones["offshore"] = zones.index == key_zone.get(OFFSHORE_NODE)
     rows = []
+    lines = lines.copy()
+    for col in ("from_year", "floor_usable_mw"):
+        if col not in lines:
+            lines[col] = np.nan
     for c in CANDIDATES:
         a, b = sorted((key_zone[c["a"]], key_zone[c["b"]]))
+        if a == b:
+            continue
+        name = f"BEZ {a}-{b}"
+        if name in lines.index:  # floor on an existing corridor
+            lines.loc[name, "from_year"] = c["from_year"]
+            lines.loc[name, "floor_usable_mw"] = c["floor_usable_mw"]
+            lines.loc[name, "members"] = f"{lines.at[name, 'members']}; {c['label']}"
+            continue
         rows.append(
             dict(name=f"BEZ {a}-{b}", bus0=a, bus1=b, s_nom=0.0, x=c["x_per_km"] * c["length"],
                  r=0.1 * c["x_per_km"] * c["length"], length=c["length"], circuits=2, kv="380",
                  members=c["label"], kind="candidate", from_year=c["from_year"],
                  floor_usable_mw=c["floor_usable_mw"])
         )
+    if not rows:
+        return zones, lines
     cand = pd.DataFrame(rows).set_index("name")
     cand = cand[~cand.index.isin(lines.index)]
     return zones, pd.concat([lines, cand])

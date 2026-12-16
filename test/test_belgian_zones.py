@@ -292,3 +292,16 @@ def test_zbe_brussels_and_boucle():
     # z11 keeps Vlaams-Brabant
     _, d11, c11 = split_network()
     assert bz.brussels_zone(d11, c11) == "BEVLG_VBR"
+
+
+def test_zbe_ventilus_from_2031():
+    """Ventilus: a new Coast-Roeselare corridor (Stevin-Izegem) and a floor on
+    the existing Roeselare-Kortrijk one (Izegem-Avelgem), both 6 GW usable from
+    the 2040 horizon; the 2030 grid keeps the JAO corridor and no new line."""
+    n30, data, _ = split_network({"zoning": "zbe"}, year=2030, grouping_years=None)
+    n40, _, _ = split_network({"zoning": "zbe"}, year=2040, grouping_years=None)
+    new, old = "BEZ BEVLG_KUS-BEVLG_ROE", "BEZ BEVLG_KOR-BEVLG_ROE"
+    assert new not in n30.lines.index
+    assert np.isclose(n30.lines.at[old, "s_nom_min"], data.lines.at[old, "s_nom"])
+    for name in (new, old):
+        assert np.isclose(n40.lines.at[name, "s_nom_min"] * n40.lines.at[name, "s_max_pu"], 6000.0), name

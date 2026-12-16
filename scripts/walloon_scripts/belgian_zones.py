@@ -803,7 +803,10 @@ def _apply_line_rules(n, data: ZoneData, cfg: dict, year: int) -> None:
         f = float(cfg["lines"]["committed_cost_factor"])
         n.lines.loc[internal, "capital_cost"] *= f
         logger.info("Committed-grid horizon %s: internal zone lines cost x%.0f.", year, f)
-    for name, c in cand.iterrows():
+    # Floors: candidate corridors and existing corridors a project reinforces
+    # (Ventilus on Izegem-Avelgem in zbe), from their year on.
+    floors = data.lines[data.lines["floor_usable_mw"].notna()] if "floor_usable_mw" in data.lines else cand
+    for name, c in floors.iterrows():
         if name not in n.lines.index or year < int(c.from_year):
             continue
         s = float(c.floor_usable_mw) / float(n.lines.at[name, "s_max_pu"])
