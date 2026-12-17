@@ -59,7 +59,7 @@ no more meaningful than 2 MW/km² was.
 
 | node | offshore potential | source |
 |---|---:|---|
-| BEVLG | 8 000 | Belgian NECP 5.8 GW + PEZ repowering headroom (a *potential*; on the delivery date of that 5.8 GW see §4.2) |
+| BEVLG | 8 000 | the 2040 target of the Esbjerg (2022) and Ostend (2023) declarations; more than Belgian waters can hold before 2050 (see §2.1; on the delivery date of the first 5.8 GW see §4.2) |
 | DE | 70 000 | WindSeeG (30 GW 2030 / 40 GW 2035 / 70 GW 2045) |
 | NL | 50 000 | North Sea Wind Energy Infrastructure Plan, Jul 2025 |
 | GB | 80 000 | Clean Power 2030 trajectory extended |
@@ -67,6 +67,100 @@ no more meaningful than 2 MW/km² was.
 
 These replace four *undocumented* `BEVLG,offwind,p_nom_max,inf` rows that carried
 no source at all.
+
+### 2.1 The Belgian 8 GW: where it comes from, and when it can be unlocked
+
+**Reviewed 2026-12-17.** Several elia.be and belgium.be pages refuse scripted
+requests, so the facts below come from search results, the press and the
+documents listed. Check them on the original pages before any publication.
+
+**Origin: a political target, not a sea potential.** Belgium committed to
+"5.8 GW by 2030 and 8 GW by 2040" in the Esbjerg declaration (May 2022). The
+Ostend declaration (April 2023) restated it as "6 GW by 2030 and 8 GW by 2040".
+The old table entry ("NECP 5.8 GW + PEZ repowering headroom") was wrong on two
+counts:
+* the 5.8 GW is the existing zone plus the Princess Elisabeth Zone (PEZ);
+* repowering concerns the *existing* (eastern) zone, not the PEZ.
+
+The October 2025 NECP restates the 2030 ambition as generation (8 TWh), not
+capacity. EnergyVille's PATHS2050 reference (2025) uses the declaration
+trajectory: 2.3 / 5.8 / 5.8 / 8 / 8 / 8 GW for 2025–2050.
+
+**What Belgian waters can hold.** Two areas are designated, and the marine
+spatial plan 2026–2034 (in force 20 Mar 2026) adds no new wind zone:
+
+| area | km² | MW | MW/km² | status |
+|---|---:|---:|---:|---|
+| Eastern zone (9 concessions, 2009–2020) | 225 | 2 262 | 10.1 | in operation |
+| Princess Elisabeth Zone (3 lots) | 285 | 3 150–3 500 | 11.1–12.3 | lots I+II (2.1 GW) on the island's HVAC part; lot III waits for the replacement of the dropped HVDC part |
+| Reserve for "optimisation" of the eastern zone (MSP 2026–2034) | not found | — | — | reserved for repowering, no capacity assigned |
+
+* **Without repowering**, the designated total is 5.8 GW.
+* **Repowering the eastern zone** at PEZ density (12.3 MW/km²) gives about
+  2.8 GW, i.e. +0.5 GW. At 15 MW/km² (20 MW-class turbines) it gives 3.4 GW,
+  i.e. +1.1 GW. The reserve area may add to this.
+* The government has commissioned a repowering study (FPS Economy,
+  `2022/77268/E2/REPOWERING`, PDF of 18 MB on economie.fgov.be). Its capacity
+  figure **could not be read here** (the file only downloads); that figure would
+  settle the range.
+* **The rest of the 8 GW is outside Belgian waters.** The government's April
+  2026 plan names three routes to secure supply from 2035: the PEZ, repowering
+  the eastern zone, and capacity "beyond Belgian territorial waters"
+  (far-offshore or hybrid projects: TritonLink with Denmark, aimed at 2036,
+  and the Danish–Belgian agreement on shares of Danish renewables). In this
+  model that would be imports through a link, not Belgian sea potential.
+
+**When each part can be unlocked.**
+* **PEZ I + II (2.1 GW).** The relaunched lot-I tender (framework of July
+  2026; 60-month construction window) gives first power around 2031–32 at the
+  earliest. Elia's draft federal development plan has 4.4 GW in total by 2035;
+  Elia's adequacy study 2026–2036 has 4.4 GW in 2032 and 5.8 GW in 2036.
+* **PEZ III (1.4 GW).** It is gated by the replacement concept for the island's
+  HVDC part, not yet decided. So late 2030s, and 2040 at the latest for the
+  5.8 GW (the 2040 horizon of this model).
+* **Repowering the eastern zone.**
+  * C-Power's domain concession ends on 31 Dec 2034 (one extension possible),
+    and decommissioning must be finished by mid-2039.
+  * Most of the zone's concessions were extended (grid-connection delays). The
+    2019–2020 farms run to about 2039–2045 (Norther up to 22 years,
+    Mermaid-Seastar and Northwester 2 up to 25).
+  * The stakeholder process favours a full "reset" of the zone before
+    repowering. So the gain comes in the 2040s, and in full only by about 2050.
+* **Beyond about 6.3–6.9 GW:** only from capacity abroad.
+
+**Proposed per-horizon ceiling** for `BEVLG,offwind,p_nom_max` in
+`custom_potentials.csv` (a total including the existing fleet), instead of
+8 000 MW in every year. **Not yet implemented.**
+
+| year | 2025 | 2030 | 2035 | 2040 | 2045 | 2050 |
+|---|---:|---:|---:|---:|---:|---:|
+| now | 8 000 | 8 000 | 8 000 | 8 000 | 8 000 | 8 000 |
+| proposed | 2 262 | 2 262 | 4 362 | 5 800 | 6 000 | 6 300 |
+| upper variant (15 MW/km² repowering) | 2 262 | 2 262 | 4 362 | 5 800 | 6 300 | 6 900 |
+
+* 2025 and 2030 are already pinned by the envelope (`min = max = 2 262`), so
+  only 2035 onwards changes anything.
+* The envelope floors (2040 min 4 362, 2050 min 5 800) stay compatible.
+* 8 000 then becomes a sensitivity: "with capacity abroad counted as Belgian".
+* Effect to expect: the three-region `scen_central` builds the full 8.0 GW in
+  2040, so a 5.8 GW ceiling removes 2.2 GW (about 9 TWh/a) in 2040 and 1.7 GW
+  in 2050 (proposed values), which other generation or imports must replace.
+
+Sources:
+[Esbjerg declaration, May 2022](https://news.belgium.be/sites/default/files/news-items/attachments/2022-05/Declaration%20of%20Energy%20Ministers_18%20May%202022%5B36%5D.pdf) ·
+[Ostend declaration, Apr 2023](https://assets.publishing.service.gov.uk/media/65ae7a62fd784b0010e0c65d/ostend-energy-ministers-declaration-north-sea-as-green-power-plant.pdf) ·
+[EnergyVille PATHS2050, wind delay (2025)](https://perspective2050.energyville.be/results/main-edition-2025/deepdive-2025-scenarios/wind-delay) ·
+[MSP 2026–2034 approved (POM West-Vlaanderen)](https://www.pomwvl.be/nieuws/goedgekeur-marien-ruimtelijk-plan-2026-2034-biedt-ruimte-voor-innovatie-op-de-noordzee) ·
+[MSP in force (FPS Health)](https://www.health.belgium.be/nl/nieuws/2026-3-nieuw-marien-ruimtelijk-plan-treedt-werking) ·
+[reGlobal on Elia's offshore grid and adequacy figures, Nov 2026](https://reglobal.org/belgiums-elia-building-next-gen-offshore-grid-infrastructure/) ·
+[Flows/SeaTalk, 20 Apr 2026](https://www.seatalk.be/techniek-innovatie/2026/04/20/belgie-zet-offshorewind-in-prinses-elisabeth-zone-opnieuw-in-beweging/) ·
+[FPS Economy, additional studies (repowering)](https://economie.fgov.be/nl/themas/energie/bronnen-en-dragers-van-energie/offshore/tenders/bijkomende-studies) ·
+[decommissioning stakeholder report 2022–23 (VLIZ)](https://www.vliz.be/imisdocs/publications/391745.pdf) ·
+[FPS Economy, Belgian offshore wind (concession extensions)](https://economiepr.belgium.be/fr/themes/energie/sources-denergie/energies-renouvelables/exploitation-en-mer-du-nord/energie-eolienne-belge) ·
+[Norton Rose Fulbright, Global offshore wind: Belgium](https://www.nortonrosefulbright.com/en/knowledge/publications/816b71d7/global-offshore-wind-belgium) ·
+[Chamber, eastern zone 225 km²](https://www.lachambre.be/doc/CCRI/pdf/55/ic667.pdf) ·
+[PEZ 285 km² (FPS Economy)](https://economie.fgov.be/en/themes/energy/belgian-offshore-wind-energy) ·
+[Esbjerg cooperation, Danish–Belgian agreement (Amprion expert paper)](https://www.amprion.net/Dokumente/Presse/Fachpublikationen/Amprion_Publikation_OTC_TheEsbjergCooperation.pdf)
 
 Onshore and solar potentials are **left as PyPSA-Eur calculates them**. They are
 ordinary technical potentials — 3.0× Germany's 2045 ambition, 24× France's PPE3

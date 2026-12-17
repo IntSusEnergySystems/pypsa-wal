@@ -170,9 +170,12 @@ Roughly in order of value:
 10. **Check the 5-zone run for the same loss dumping** (its Luxembourg zone), or
     retire it in favour of the 11-zone run.
 11. **Offshore** (log §14.4).
-    * Keep the 8 GW Belgian ceiling, or cap it at the 5.8 GW of the two
-      designated zones? zbe builds 1.5 GW beyond them in 2040 (the three-region
-      run 2.2 GW).
+    * The 8 GW Belgian ceiling is the 2040 political target (Esbjerg, Ostend),
+      not a sea potential. Belgian waters hold 5.8 GW until the eastern zone is
+      repowered in the 2040s. Proposed ceiling: 5.8 / 6.0 / 6.3 GW in
+      2040 / 2045 / 2050 (`renewable-potentials.md` §2.1, not applied).
+      Today zbe builds 1.5 GW beyond the designated zones in 2040 (the
+      three-region run 2.2 GW).
     * Attach Nautilus or TritonLink to the island once the replacement of its
       HVDC part is decided.
     * The island and the new Boucle date do not change the current results, so

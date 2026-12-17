@@ -1058,9 +1058,13 @@ come from search results and the press.
 
 ### 14.4 Open
 
-* **Ceiling beyond the Princess Elisabeth Zone.** Keep the 8 GW ceiling, or cap
-  Belgian offshore at the 5.8 GW of the two designated zones? With the ceiling,
-  the 2040 zbe run puts 1.5 GW beyond the zone on the coast bus (2.2 GW in the
-  three-region run). This is a scenario choice.
+* **Ceiling beyond the Princess Elisabeth Zone.** The 8 GW is the 2040 target of
+  the Esbjerg and Ostend declarations, not a sea potential. Belgian waters hold
+  5.8 GW until the eastern zone is repowered (+0.5 to +1.1 GW, in the 2040s).
+  The rest of the 8 GW would be capacity abroad.
+  * Proposed per-horizon ceiling (`docs/renewable-potentials.md` §2.1):
+    5.8 GW in 2040, 6.0 GW in 2045, 6.3 GW in 2050.
+  * With the current ceiling, the 2040 zbe run puts 1.5 GW beyond the designated
+    zones on the coast bus (the three-region run 2.2 GW).
 * **Island as an interconnector node:** attach Nautilus or TritonLink once the
   replacement concept is decided.
