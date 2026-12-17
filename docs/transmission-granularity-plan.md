@@ -11,7 +11,7 @@ to (1) find where it congests, (2) cost the reinforcements each scenario needs a
 check that they can be delivered, HV transformers included, without losing the
 sector-coupled TIMES soft-link or making a scenario batch too slow to run on NIC6.
 
-## Status, 16 Dec 2026
+## Status, 17 Dec 2026
 
 *Where the plan stands. Measurements and results are in the run log
 [`logs/2026-12-14_belgian_zones_prototype.md`](logs/2026-12-14_belgian_zones_prototype.md)
@@ -80,8 +80,24 @@ Against §4.4:
     and a never-loaded 3.1 GVA transformer in 2050. Fixed by
     `walloon_zones.internal_losses: false` (r = 0 inside the zone grid; border
     ties keep their losses). That chain is kept as `scen_central_z11_lossy`.
-* `scen_central_zbe` (Belgium-wide, 11 + 14 zones), first chain **without
-  Ventilus** (log §13.5, kept as `scen_central_zbe_noventilus`):
+* `scen_central_zbe` (Belgium-wide, 11 + 14 zones), **the Belgium-wide reference
+  zonal run**, with Ventilus (log §13.7):
+  * Ventilus only acts from 2040, so the second chain reused the first one's 2025
+    and 2030 results and solved 2040 and 2050 (2 h 07 from the prepare, 53.5 GiB).
+  * Objective: +0.012 / +0.146 / +0.626 / +0.302 % per horizon.
+  * Offshore wind, 2040: 7.33 GW and 29.6 TWh (three-region 8.0 GW, 32.4 TWh;
+    without Ventilus 6.27 GW, 25.3 TWh). The rest of the gap is capacity the
+    model does not build: offshore earns 73.6 €/MWh at the coast against a mean
+    price of 95.4 €/MWh there. 2050: 8.0 GW, −0.6 TWh.
+  * Ventilus carries 9–10 TWh a year at 18–19 % mean loading, never at its
+    limit. Gent–Coast is built +3.1 GW in 2040 (+4.8 without Ventilus).
+  * The objective falls by 36 / 138 M€ in 2040 / 2050. Ventilus costs at most
+    15–17 M€/a at the model's line cost, which is not in the objective (preset
+    capacity).
+  * Fixed 150/70 kV corridors saturate in 2050: Dendermonde–Halle-Vilvoorde
+    5 100 h, Halle-Vilvoorde–Brabant wallon 4 111 h, Huy–Waremme–Namur 3 078 h.
+* `scen_central_zbe_noventilus`, the first zbe chain **without Ventilus** (log
+  §13.5):
   * Compute: LP +30 to +35 % rows on the three-region one (+11 % on z11); 3.5 h
     of barrier (three-region 3.7 h), peak 53.5 GiB. It fits the production
     overlay.
@@ -89,7 +105,7 @@ Against §4.4:
   * Flemish congestion appears from 2030, e.g. the Dendermonde–Halle-Vilvoorde
     150/70 kV corridor at its limit 1 708 h.
   * Without Ventilus the coast cannot evacuate offshore wind in 2040: −7.1 TWh,
-    even after +4.8 GW on Gent–Coast. Hence the second chain (Ongoing).
+    even after +4.8 GW on Gent–Coast. Hence the second chain.
   * Flemish EHV/HV transformation reaches 20.1 GVA in 2050 (z11 17.8).
   * The Brussels PV cap works: no Brussels ground PV.
 
@@ -103,12 +119,7 @@ prototype.
 
 ### Ongoing
 
-* `scen_central_zbe` with Ventilus (log §13.6).
-  * The 2025 and 2030 networks are identical to the first chain's, so those
-    results are reused (touched); only 2040 and 2050 are solved.
-  * Prepare job queued on 16 Dec (planned start 00:28), then the two solves.
-    Smaller requests gave no earlier start, and NIC5 would need a full sync and
-    prepare.
+Nothing is running.
 
 ### Pending
 
@@ -137,6 +148,8 @@ Roughly in order of value:
      collector has not started.
    * Still missing: post-2018 EHV/HV transformers, real 150/70 kV ratings, and the
      hand downloads in `SOURCES.md`.
+   * The 150/70 kV ratings matter more in zbe: several fixed corridors are at
+     their assumed limit for 3 000–5 100 h in 2050.
    * Validation not done: the P1 gate (border flows within ±15 %, `ods124` line
      ranking) and the hosting-capacity check of zone results (§5.4).
 7. **Post-processing of zonal trees.** pypsa2html, `review_run.py`,
@@ -144,13 +157,13 @@ Roughly in order of value:
    Check before any publication.
 8. **P4 variants**: transformer supply cap and slip.
 9. **Hub key per flow direction.** Zonal nodal prices are often negative: in
-   2050 of zbe, Dendermonde 1 780 h, Waasland 1 458 h, Antwerpen 1 355 h, and a
-   few HV buses down to −1 372 €/MWh. The single-key hub forces each zone to
+   2050 of zbe, Dendermonde 1 767 h, Waasland 1 470 h, Antwerpen 1 315 h, and a
+   few HV buses down to −1 516 €/MWh. Ventilus did not change this. The single-key hub forces each zone to
    absorb its load share of any hub surplus (plan §4.4, "one key per hub").
    * Needed: a formulation with an export key (rooftop PV) that still prevents
      the hub from bypassing the grid.
    * Side effect to remove: the border ties, which keep their losses, dump
-     energy at negative-price nodes (Antwerpen–NL 0.34 TWh in 2050, capped by
+     energy at negative-price nodes (Antwerpen–NL 0.38 TWh in 2050, capped by
      the tie's full-load loss). Alternative: lossless ties.
    * Industry key (item 3) is more pressing in Flanders: Antwerpen holds 28.5 %
      of Flemish industrial electricity but gets 17.2 % of the hub.

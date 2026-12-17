@@ -865,3 +865,89 @@ Modelled like the Boucle du Hainaut: a 6 GW usable floor from 2031, so from the
   * Fewer cores (8 or 16) or a 30–45 min limit gave no earlier start.
   * A move to NIC5 would mean syncing the run and redoing its prepare, which is
     longer than the wait.
+
+### 13.7 Second chain (with Ventilus, 17 Dec): timings and results
+
+The prepare job (164067) started at 23:22 on 16 Dec, an hour before its planned
+00:28, and took 40 s. The gated dry run listed 2 `add_brownfield` and 2 solves, as
+expected. The 2040 solve ran 23:31–00:37 and the 2050 solve 00:41–01:29: the
+re-run took 2 h 07 min from the prepare, against 6.5 h for the first chain's four
+horizons. Plain settings, no numerical trouble. Report:
+`/sylvain/mount/pypsa-wal-data/tmp/zones_test/nic6_zbe/`. The first chain's report
+was copied to `nic6_zbe_noventilus/` next to it.
+
+| Horizon | LP rows | presolved rows | barrier iterations / time | job / MaxRSS | objective (vs three-region; vs no Ventilus) |
+|---|---|---|---|---|---|
+| 2040 | 35.46 M | 9.36 M | 203 / 3 716 s | 1 h 06 / 48.3 GiB | 2.63647823e11 (+0.626 %; −0.014 %) |
+| 2050 | 34.69 M | 9.40 M | 197 / 2 598 s | 48 min / 53.5 GiB | 2.86121656e11 (+0.302 %; −0.048 %) |
+
+The 2040 barrier took 1.8× as long as in the first chain (2 041 s), with a similar
+number of iterations (203 vs 187). Peak memory is unchanged.
+
+**Offshore wind evacuation.** Offshore capacity (GW) and generation (TWh):
+
+| | 2040 | 2050 |
+|---|---|---|
+| Three-region run | 8.00 / 32.4 | 8.00 / 32.4 |
+| zbe without Ventilus | 6.27 / 25.3 | 7.88 / 30.8 |
+| zbe with Ventilus | 7.33 / 29.6 | 8.00 / 31.8 |
+
+* In 2040 Ventilus cuts the gap from −7.1 to −2.8 TWh. In 2050 the gap falls from
+  −1.6 to −0.6 TWh, and offshore capacity reaches its 8 GW limit.
+* The remaining 2040 gap is in capacity, not curtailment, which is only 0.10 TWh.
+  The 2040 vintage builds 5.26 of its 5.92 GW. At the coast bus, offshore earns
+  73.6 €/MWh, against a mean price of 95.4 €/MWh there, so the last 0.7 GW does
+  not pay for itself. Gent–Coast is still at its limit 222 h a year.
+* Ventilus use:
+  * Stevin–Izegem carries 9.2 TWh in 2040 and 10.1 TWh in 2050, at 18–19 % mean
+    loading. It never reaches its limit.
+  * Izegem–Avelgem carries 5.8 and 6.6 TWh (2.7 and 3.2 TWh without Ventilus).
+  * So the 6 GW floor is far above what the model would build. Its value is the
+    second route out of the coast, not its rating.
+
+**Grid builds.**
+
+| Builds (GW) | without Ventilus | with Ventilus |
+|---|---|---|
+| Gent–Coast, 2040 | +4.8 (to 10.0 GVA) | +3.1 (to 8.3 GVA) |
+| Flemish internal corridors, 2040 | 5.9 | 4.4 |
+| Flemish internal corridors, 2050 | 3.0 | 3.3 |
+| Walloon internal corridors, 2050 | 3.2 | 3.8 |
+| All Belgian corridors and ties, 2040 + 2050 | 21.5 | 20.9 |
+
+* In 2050 Gent–Coast reaches 9.6 GVA (10.6 without Ventilus).
+* The extra Walloon builds in 2050 are around South Ardenne: Ardenne North–South
+  +0.87 GW (0.65), South Ardenne–Verviers +0.21 GW (0.07).
+* EHV/HV transformation hardly changes: Flemish 15.6 / 20.3 GVA in 2040 / 2050,
+  against 15.5 / 20.1.
+
+**Objective and Ventilus cost.**
+* The objective falls by 36 M€ in 2040 (−0.014 %) and by 138 M€ in 2050
+  (−0.048 %).
+* That saving does not include Ventilus itself. Its floor is set as the corridor's
+  `s_nom`, and PyPSA subtracts the capex of preset `s_nom` from the objective, as
+  it does for the Boucle du Hainaut. On the model's median line cost, both
+  segments at 8.57 GVA cost about 17 M€/a (2040 costs) and 15 M€/a (2050).
+  This is an upper bound, since 2.36 GVA of Izegem–Avelgem already exists.
+* On this cost basis, Ventilus pays for itself in both horizons. The model's line
+  cost is the median of existing Belgian corridors, not a project estimate.
+
+**Unchanged artefacts.**
+* Negative prices, 2050, hours below zero (first chain in brackets): Dendermonde
+  1 767 (1 780), Waasland 1 470 (1 458), Huy–Waremme HV 1 370, Antwerpen 1 315
+  (1 355), South Ardenne 1 271, Mechelen 1 205 (1 181).
+* The coast HV bus has fewer negative hours, 423 (811), but its minimum is lower:
+  −1 516 €/MWh (−1 372).
+* Loss dumping on the Antwerpen–NL tie: 379 GWh above the tangent lower bound in
+  2050 (344), 8 GWh in 2040. All other excess is below 20 GWh.
+* Fixed 150/70 kV corridors saturate in 2050 in both chains:
+  * Dendermonde–Halle-Vilvoorde 5 100 h;
+  * Halle-Vilvoorde–Brabant wallon 4 111 h;
+  * Huy–Waremme–Namur 3 078 h;
+  * Leuven–Huy–Waremme 1 619 h.
+
+  These corridors are not extendable (assumed ratings, §12.1), so these hours
+  depend on the assumed MVA.
+
+**Status.** `scen_central_zbe` (with Ventilus) is now the Belgium-wide reference
+zonal run.
