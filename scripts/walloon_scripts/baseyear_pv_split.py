@@ -9,10 +9,15 @@ needs that split in the base year: imposed on an all-utility fleet it demands
 GW of new rooftop inside a corridor of megawatts
 (docs/renewable-potentials.md S9.3, worklist B5). This moves `rooftop_mw`
 of the standing BEWAL vintages onto
-`<node> low voltage` as non-extendable `solar rooftop` generators, newest
-vintage first. add_brownfield carries the relabelled fleet forward, so the
-split holds in every later horizon; the agg `solar-all` pin (total PV) and the
-TIMES share (2030+) do the rest.
+`<node> low voltage` as non-extendable `solar rooftop` generators, OLDEST
+vintage first (17 Dec 2026; was newest first). The early Walloon fleet is the
+residential rooftop boom of 2008-2012, the ground-mounted parks are recent:
+carving rooftop from the newest vintages left the 2010 vintage as ground PV,
+which then retired at 25 years in 2035 (−351 MW of ground PV between 2030 and
+2035, scen_demande_haute 5-year run R7 and scen_central_zbe_h35). add_brownfield
+carries the relabelled fleet forward, so the split holds in every later
+horizon; the agg `solar-all` pin (total PV), the TIMES share and the rooftop
+floor (2030+, which refills retiring rooftop) do the rest.
 """
 
 from __future__ import annotations
@@ -33,6 +38,7 @@ def split_baseyear_pv(
     node: str,
     rooftop_mw: float,
     low_voltage_suffix: str = " low voltage",
+    oldest_first: bool = True,
 ) -> None:
     """Relabel ``rooftop_mw`` of ``node``'s standing ``solar`` fleet as rooftop.
 
@@ -64,7 +70,9 @@ def split_baseyear_pv(
         )
         return
 
-    order = standing[n.generators.loc[standing, "build_year"].argsort()[::-1]]
+    years = n.generators.loc[standing, "build_year"].to_numpy()
+    rank = years.argsort(kind="stable")
+    order = standing[rank if oldest_first else rank[::-1]]
     remaining = float(rooftop_mw)
     for name in order:
         if remaining <= 0:
@@ -123,5 +131,6 @@ def apply_baseyear_pv_split(n, cfg: dict, baseyear: int) -> None:
             cfg["file"],
         )
         return
+    oldest_first = str(cfg.get("rooftop_vintages", "oldest")).lower() != "newest"
     for _, row in rows.iterrows():
-        split_baseyear_pv(n, row["node"], float(row["rooftop_mw"]))
+        split_baseyear_pv(n, row["node"], float(row["rooftop_mw"]), oldest_first=oldest_first)

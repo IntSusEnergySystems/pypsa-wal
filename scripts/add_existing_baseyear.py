@@ -19,7 +19,9 @@ import xarray as xr
 
 from scripts.walloon_scripts.nuclear_helper import (
     add_BEWAL_nuclear,
+    add_nuclear_lto,
     apply_nuclear_inflexibility,
+    lto_options,
 )
 from scripts.walloon_scripts.BEWAL_potentials import update_BEWAL_potentials
 from scripts.walloon_scripts.baseyear_pv_split import apply_baseyear_pv_split
@@ -218,6 +220,7 @@ def add_power_capacities_installed_before_baseyear(
     reconcile_baseyear_forced_build: bool = False,
     reconcile_standing_fleet: bool = False,
     fill_lifetime: dict[str, float] | None = None,
+    drop_future_fueltypes: list[str] | None = None,
 ) -> None:
     """
     Add power generation capacities installed before base year.
@@ -299,6 +302,28 @@ def add_power_capacities_installed_before_baseyear(
     if fill_lifetime:
         fill = df_agg.Fueltype.map(pd.Series(fill_lifetime, dtype=float)).combine_first(fill)
     df_agg["DateOut"] = df_agg.DateOut.combine_first(df_agg.DateIn + fill.fillna(30))
+
+    # Plants commissioned after the base year are not existing capacity. The
+    # grouping years reach 2050, so a planned unit (Hinkley Point C, DateIn
+    # 2030) otherwise runs as a fixed asset from 2025 on: GB had 8.7 GW_e of
+    # nuclear in 2025 instead of about 5.9 (scen_central_zbe_h35 run log §10
+    # item 8). Later horizons get it through the corridors, the life-extension
+    # tranches or the new-build link.
+    if drop_future_fueltypes:
+        future = df_agg.index[
+            (df_agg.DateIn > baseyear)
+            & df_agg.Fueltype.str.lower().isin([f.lower() for f in drop_future_fueltypes])
+        ]
+        if len(future):
+            logger.info(
+                "Base year %s: %d planned plants of %s left out (%.0f MW): %s",
+                baseyear,
+                len(future),
+                sorted(set(df_agg.loc[future, "Fueltype"])),
+                df_agg.loc[future, "Capacity"].sum(),
+                list(df_agg.loc[future, "Name"]) if "Name" in df_agg else list(future),
+            )
+            df_agg.drop(future, inplace=True)
 
     # include renewables in df_agg
     add_existing_renewables(
@@ -962,6 +987,7 @@ if __name__ == "__main__":
         lifetime_values=snakemake.params.costs["fill_values"],
         renewable_carriers=renewable_carriers,
         fill_lifetime=snakemake.params.existing_capacities.get("fill_lifetime"),
+        drop_future_fueltypes=snakemake.params.existing_capacities.get("drop_future_plants"),
         agg_limits_file=getattr(
             snakemake.input,
             "agg_p_nom_limits",
@@ -1024,6 +1050,17 @@ if __name__ == "__main__":
             snakemake.config["electricity"]["extendable_carriers"]
             .get("extendable_nuclear_links", {})
         ),
+    )
+    # The existing foreign fleets in the base year: the plant data retires the
+    # French reactors at 38-41 years, so without this 2025 had 39.4 GW_e of
+    # French nuclear instead of about 63 (scen_central_zbe_h35 run log §10 item 8).
+    # Fixed: an existing fleet is not a decision, and no 2025 corridor pins it.
+    add_nuclear_lto(
+        n,
+        int(snakemake.wildcards.planning_horizons),
+        costs,
+        lto_options(snakemake.config),
+        fixed=True,
     )
     apply_nuclear_inflexibility(n, snakemake.config)
 

@@ -543,7 +543,7 @@ def prepare_network(
     
 
 
-def res_growth_allowance(config, planning_horizons):
+def res_growth_allowance(config, planning_horizons, built=None):
     """MW of new RES build allowed in this planning period, per (country, carrier).
 
     The build-rate limit of ``docs/renewable-potentials.md`` section 3:
@@ -560,6 +560,18 @@ def res_growth_allowance(config, planning_horizons):
     subtracted the standing fleet from it. Returns ``None`` when the limit is not
     configured, or for the first planning horizon, which is pinned to the
     historical fleet by the CSV rather than bounded by a growth rate.
+
+    ``growth_mode: cumulative`` (17 Dec 2026) bounds the build since the base
+    year instead of each step on its own:
+
+        new build in this period <= multiplier x record x (year - base year) - built
+
+    where ``built`` (MW per (country, carrier), from the caller) is what earlier
+    horizons of the chain built and still stands. A myopic step that leaves part
+    of its allowance unused no longer loses it, and the limit no longer depends
+    on how the horizons are spaced: on the 5-year grid Wallonia used 3.5 of its
+    6.6 GW in 2035 and then had 6.6 GW, not 9.7, in 2040 (scen_central_zbe_h35
+    run log, R4). ``per_step`` (the default) keeps the previous rule.
     """
     opts = config["solving"]["agg_p_nom_limits"]
     multiplier = opts.get("growth_multiplier")
@@ -577,13 +589,16 @@ def res_growth_allowance(config, planning_horizons):
     year = int(planning_horizons)
     if year not in horizons or horizons.index(year) == 0:
         return None  # base year: pinned by the CSV, no previous horizon to grow from
-    years = year - horizons[horizons.index(year) - 1]
+    cumulative = str(opts.get("growth_mode", "per_step")) == "cumulative"
+    years = year - (horizons[0] if cumulative else horizons[horizons.index(year) - 1])
 
     rates = pd.read_csv(path, comment="#")
     allowance = (
         rates.set_index(["node", "carrier"]).record_annual_MW * multiplier * years
     )
     allowance.index = allowance.index.rename(["country", "carrier"])
+    if cumulative and built is not None and len(built):
+        allowance = (allowance - built.reindex(allowance.index).fillna(0.0)).clip(lower=0.0)
     logger.info(
         "RES growth limit: %.1f x IRENA record x %d yr for %d (country, carrier) groups",
         multiplier,
@@ -1073,7 +1088,20 @@ def add_CCL_constraints(
         # and the 2030 corridor. The land/sea potential is enforced separately as
         # `p_nom_max` by add_land_use_constraint, so a group ends up bounded by
         # min(potential, growth) exactly as intended.
-        growth = res_growth_allowance(config, planning_horizons)
+        built = None
+        if str(config["solving"]["agg_p_nom_limits"].get("growth_mode", "per_step")) == "cumulative":
+            # What earlier horizons of the chain built (after the base year,
+            # before this one) and still stands, grouped like the caps.
+            base = min(int(y) for y in config["scenario"]["planning_horizons"])
+            prior = gens_cst[(gens_cst.build_year > base) & (gens_cst.build_year < int(planning_horizons))]
+            built = (
+                pd.concat([ccl_country(prior, "bus"), prior[["carrier", "p_nom"]]], axis=1)
+                .groupby(["bus", "carrier"])
+                .sum()
+                .p_nom
+            )
+            built.index = built.index.rename(["country", "carrier"])
+        growth = res_growth_allowance(config, planning_horizons, built=built)
         if growth is not None:
             # A stated floor outranks the build-rate ceiling. Where a national
             # target already needs at least everything the growth limit allows,
@@ -2750,6 +2778,13 @@ if __name__ == "__main__":
         )
 
         report_relaxed_profiles(n, snakemake)
+
+    # The committed-grid deterrent of the Belgian zone lines steered the LP; it
+    # is not a cost. Take it out before export so the reports book real annuities.
+    if snakemake.config.get("walloon_zones", {}).get("enable"):
+        from scripts.walloon_scripts.belgian_zones import restore_committed_costs
+
+        restore_committed_costs(n)
 
     n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
     n.export_to_netcdf(snakemake.output.network)

@@ -576,6 +576,69 @@ scen_central_zbe_h35:
       2040: 6.47
       2050: 10.0
 
+
+# Follow-ups of scen_central_zbe_h35 after its review (17 Dec 2026): same block, the
+# corrections D1-D8 are in the code and the shared config. The twin is the same
+# run without the Belgian zones (three regions). config/config.walloon_h35_v2.yaml.
+scen_central_zbe_h35_v2:
+  walloon_zones:
+    enable: true
+    zoning: zbe
+  sector:
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
+    rooftop_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_pv_rooftop_share_scen_central.csv
+    industry_cc_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_industrial_capture_scen_central.csv
+  electricity:
+    retrofit_nuclear_once: false
+  solving:
+    agg_p_nom_limits:
+      file: data/walloon/agg_p_nom_minmax_demande_haute.csv
+  self_sufficiency:
+    self_sufficiency_constraint: true
+    mode: absolute
+    nodes:
+    - BEWAL
+    limit_twh:
+      2030: 2.94
+      2035: 4.54
+      2040: 6.47
+      2050: 10.0
+
+scen_central_h35_v2:
+  walloon_zones:
+    enable: false
+  sector:
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
+    rooftop_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_pv_rooftop_share_scen_central.csv
+    industry_cc_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_industrial_capture_scen_central.csv
+  electricity:
+    retrofit_nuclear_once: false
+  solving:
+    agg_p_nom_limits:
+      file: data/walloon/agg_p_nom_minmax_demande_haute.csv
+  self_sufficiency:
+    self_sufficiency_constraint: true
+    mode: absolute
+    nodes:
+    - BEWAL
+    limit_twh:
+      2030: 2.94
+      2035: 4.54
+      2040: 6.47
+      2050: 10.0
+
 # Renewable-cost sensitivity of the central (17 Oct 2026): the cost of renewable
 # technologies - wind, PV, hydro, geothermal, solar heat and the biogas chain (investment,
 # FOM, VOM, fuel, lifetime; list in scripts/walloon_scripts/build_flat_res_costs.py) - is held flat at

@@ -365,6 +365,54 @@ def test_offshore_hub_takes_new_vintages_up_to_its_rating():
     assert np.isclose(room, 8000.0 - 2262.0 - 2100.0)
 
 
+def test_committed_deterrent_is_recorded_and_removed_after_the_solve():
+    """2030 (committed grid): internal corridors cost x10 in the LP, the factor is
+    recorded per line, and `restore_committed_costs` gives the reports the real
+    annuity back. 2040: no factor, nothing to restore."""
+    n30, *_ = split_network({"zoning": "zbe"}, year=2030, grouping_years=None)
+    n40, *_ = split_network({"zoning": "zbe"}, year=2040, grouping_years=None)
+    col = bz.COST_FACTOR
+    marked = n30.lines.index[n30.lines[col] != 1.0]
+    assert len(marked) and (n30.lines.loc[marked, col] == 10.0).all()
+    assert marked.str.startswith("BEZ ").all()
+    assert not n30.lines.loc[marked, "bus1"].isin(["NL", "FR", "DE", "LU", "GB"]).any()
+    real = n40.lines.loc[marked, "capital_cost"]
+    assert np.allclose(n30.lines.loc[marked, "capital_cost"], 10.0 * real)
+    n30.lines["s_nom_opt"] = n30.lines.s_nom
+    removed = bz.restore_committed_costs(n30)
+    assert removed > 0
+    assert np.allclose(n30.lines.loc[marked, "capital_cost"], real)
+    assert (n30.lines[col] == 1.0).all()
+    n40.lines["s_nom_opt"] = n40.lines.s_nom
+    assert bz.restore_committed_costs(n40) == 0.0
+
+
+def test_zone_corridors_carry_their_own_voltage():
+    """`v_nom_line` = the corridor's own level, also where a one-bus zone puts a
+    150 kV corridor on a 380 kV bus (Limburg)."""
+    assert bz.corridor_kv("150 70") == 150.0 and bz.corridor_kv("220 380") == 380.0
+    assert np.isnan(bz.corridor_kv(""))
+    n, *_ = split_network({"zoning": "zbe"}, year=2040, grouping_years=None)
+    col = bz.LINE_VOLTAGE
+    ehv = n.lines.index[n.lines.index.str.startswith("BEZ ")]
+    hv = n.lines.index[n.lines.index.str.startswith("BEZHV ")]
+    assert len(ehv) and len(hv)
+    assert n.lines.loc[ehv, col].isin([220.0, 380.0]).all()
+    assert (n.lines.loc[hv, col] <= 150.0).all()
+    assert n.lines.at["BEZ BEVLG_LIN-BEVLG_LIS", col] == 380.0
+    assert n.lines.at["BEZHV BEVLG_LIN-BEVLG_LIS", col] == 150.0
+    assert n.buses.at[n.lines.at["BEZHV BEVLG_LIN-BEVLG_LIS", "bus0"], "v_nom"] == 380.0
+
+
+def test_full_island_still_counts_against_the_regional_ceiling():
+    """Island full (no new island vintage): the coast vintage still loses the
+    island's fleet from the regional ceiling. Before the fix the coast kept the
+    whole ceiling and scen_central_zbe_h35 built 9.77 GW against 6.27 in 2050."""
+    n, *_ = offshore_split("zbe", 2050, hub_existing=3500.0)
+    assert "BEVLG PEI 0 offwind-ac-2050" not in n.generators.index
+    assert np.isclose(n.generators.at["BEVLG 0 offwind-ac-2050", "p_nom_max"], 8000.0 - 3500.0)
+
+
 def test_offshore_hub_can_be_disabled():
     n, *_ = offshore_split("zbe", 2040, extra={"offshore_hub": {"enable": False}})
     assert "BEVLG PEI" not in n.buses.index and "BEVLG PEI export" not in n.links.index

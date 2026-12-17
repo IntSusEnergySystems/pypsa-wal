@@ -209,7 +209,11 @@ electricity:
     enable: true
     cost_key: nuclear retrofit
     fleet_mw_e:
-      FR: {2030: 62900, 2045: 48000, 2050: 40000}
+      # 2025 (17 Dec 2026): the 2025 corridor max (62.9 GW_e) minus Flamanville 3 (1.63), as a
+      # FIXED base-year tranche (add_existing_baseyear); Flamanville 3 stands on the
+      # new-build link and is kept there. 2030+: the plans' fleet incl. Flamanville 3
+      # (the corridor pins the total, so the 1.6 GW overlap only loosens the LTO bound).
+      FR: {2025: 61270, 2030: 62900, 2035: 62900, 2040: 62900, 2045: 48000, 2050: 40000}
       GB: {2030: 4690}
       NL: {2030: 485}
 
@@ -230,6 +234,10 @@ electricity:
   baseyear_pv_split:
     enable: true
     file: data/walloon/baseyear_pv_split.csv
+    # Which standing vintages become rooftop: `oldest` (17 Dec 2026, the 2008-2012
+    # residential boom) or `newest` (before; left the 2010 vintage as ground PV,
+    # which retired in 2035).
+    rooftop_vintages: oldest
 
   # Base-year pins (agg caps, min = max) already determine the full fleet, so
   # the IRENASTAT current-year share must not be forced on top of them: scale
@@ -356,6 +364,10 @@ existing_capacities:
   # existing fleets exactly as in every run before that date.
   fill_lifetime:
     nuclear: 40
+  # Fuel types whose plants commissioned after the base year are left out of
+  # it (17 Dec 2026): Hinkley Point C (DateIn 2030) ran as a fixed asset from
+  # 2025. Nuclear only for now; other fuels keep upstream behaviour.
+  drop_future_plants: [nuclear]
   # Age distribution of the inherited heat-pump stock, overriding the linear
   # 1980-2019 spread that PyPSA-Eur assumes for every heating technology.
   # `decentral air-sourced heat pump` has an 18-year technology-data lifetime
@@ -1011,6 +1023,11 @@ solving:
     # judgement call, chosen to keep this run comparable with 2026-08-26 -- it is
     # the one number here that is not a measurement, so sensitivity-test it.
     growth_multiplier: 2.0
+    # cumulative (17 Dec 2026): the limit applies to the build since the base
+    # year, so an allowance a myopic step leaves unused carries over and the
+    # limit does not depend on the spacing of the horizons (per_step: each step
+    # on its own; scen_central_zbe_h35 run log R4).
+    growth_mode: cumulative
     build_rates_file: data/walloon/res_build_rates.csv
 
   constraints:

@@ -2165,6 +2165,13 @@ def add_h2_gas_infrastructure(
         # store on the continent, to 173 TWh.
         # docs/gas-storage-20260829.md (was worklist item 1).
         n.stores.loc[gas_i, "e_nom_min"] = e_nom
+        # The existing working gas is also the store's preset `e_nom`, so PyPSA
+        # subtracts its capex as `objective_constant` and only an expansion
+        # beyond it enters the objective. With `e_nom = 0` and the floor alone,
+        # every horizon paid the full greenfield annuity of the existing stores
+        # again (lifetime inf: re-created each horizon), 14.3 bn EUR/a in
+        # scen_central_zbe_h35 (§10 item 4 of its run log); no decision changed.
+        n.stores.loc[gas_i, "e_nom"] = np.maximum(n.stores.loc[gas_i, "e_nom"], e_nom[gas_i])
         floors = e_nom[e_nom > 0] / 1e6
         if not floors.empty:
             logger.info(

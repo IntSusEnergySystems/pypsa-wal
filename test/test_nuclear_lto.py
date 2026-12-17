@@ -20,7 +20,7 @@ import pypsa
 import pytest
 import yaml
 
-from scripts.walloon_scripts.nuclear_helper import _held, add_nuclear_lto, lto_options
+from scripts.walloon_scripts.nuclear_helper import _held, add_BEWAL_nuclear, add_nuclear_lto, lto_options
 
 ROOT = Path(__file__).resolve().parents[1]
 EFF = 0.326
@@ -109,3 +109,35 @@ def test_config_enables_it_and_keeps_french_new_build_out_until_2040():
     five = yaml.safe_load((ROOT / "config" / "config.walloon_5y.yaml").read_text())
     assert "FR" not in five["electricity"]["extendable_carriers"]["extendable_nuclear_links"][2035]
     assert lto_options({"electricity": {"nuclear_lto": {"enable": False}}}) == {}
+
+
+def test_base_year_tranche_is_fixed_at_its_full_size():
+    """2025: the existing fleet is a fact. The tranche is added non-extendable at
+    target - standing (scen_central_zbe_h35 had 39.4 GW_e of French nuclear)."""
+    n = _network({"1990": 39400.0})
+    opts = {"fleet_mw_e": {"FR": {2025: 61400, 2030: 62900}}}
+    (name,) = add_nuclear_lto(n, 2025, _costs(), opts, fixed=True)
+    link = n.links.loc[name]
+    assert not link.p_nom_extendable
+    assert link.p_nom * EFF == pytest.approx(61400 - 39400)
+    assert link.p_nom_min == link.p_nom == link.p_nom_max
+    # carried as standing in 2030 (10-year life): only the rest is offered
+    n.links.loc[name, "p_nom_extendable"] = False
+    (later,) = add_nuclear_lto(n, 2030, _costs(), opts)
+    assert n.links.at[later, "p_nom_max"] * EFF == pytest.approx(62900 - 61400)
+
+
+def test_standing_capacity_on_the_new_build_link_is_kept():
+    """Flamanville 3 sits on `FR nuclear-2025`; opening it for new build must not
+    let the solve scrap it (it booked -1.5 bn EUR/a in 2025)."""
+    n = _network({}, new_build_e=1630.0, new_ext=False)
+    add_BEWAL_nuclear(n, 2025, extendable_nuclear_nodes={2025: ["FR"]})
+    link = n.links.loc["FR nuclear-2025"]
+    assert link.p_nom_extendable
+    assert link.p_nom_min == pytest.approx(1630.0 / EFF)
+
+
+def test_config_base_year_fleet_and_future_plants():
+    cfg = yaml.safe_load((ROOT / "config" / "config.walloon.yaml").read_text())
+    assert lto_options(cfg)["fleet_mw_e"]["FR"][2025] == 61270
+    assert "nuclear" in cfg["existing_capacities"]["drop_future_plants"]

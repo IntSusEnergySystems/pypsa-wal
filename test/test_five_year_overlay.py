@@ -86,11 +86,12 @@ def test_out_of_horizon_rows_are_inert_for_the_ten_year_run():
     assert patch.errors == [], patch.errors
     assert patch.changes == [], patch.changes
     # Since 2026-10-06 a 10-year write patches the 2035/2045 rows too (they are
-    # in sync, hence no change above); only the 12 rows of the 6 unmanaged
-    # groups (co2/gas storage, process emissions, biomass import) are notes.
+    # in sync, hence no change above); only the 14 rows of the 7 unmanaged
+    # groups (co2/gas storage, process emissions, biomass import, and since
+    # c651eb94 the Brussels ground-PV cap BEBRU/solar) are notes.
     assert not [n for n in patch.notes if "outside this run's horizons" in n]
     touched = [n for n in patch.notes if "@2035" in n or "@2045" in n]
-    assert len(touched) == 12, touched
+    assert len(touched) == 14, touched
 
 
 def test_ten_year_write_keeps_the_five_year_rows_in_sync(tmp_path, monkeypatch):

@@ -75,3 +75,22 @@ before any publication.
 | **Princess Elisabeth Island** (PEI) | offshore bus `BEVLG PEI` (51.51 N, 2.49 E); radial export link to the coast zone, **2.1 GW from 2030, 3.5 GW from 2035**; new `offwind-ac` vintages on the island up to that rating | Princess Elisabeth Zone 3.5 GW in three lots (700 + 1 400 + 1 400 MW). The HVAC part (six 220 kV export cables, 2 × 165 km, landing at Blankenberge/Zeebrugge, to Gezelle) connects the first two lots, about 2.1 GW; cable laying from Jan 2027, island electrical installation 2029–2031. The government dropped the HVDC part in June 2025. The third lot waits for a cheaper replacement concept (Elia, CREG), with a second BE–UK link, possibly a point-to-point Nautilus. First 700 MW tender scrapped July 2025, new framework approved July 2026. **2035 for the third lot is a modelling assumption**: no date has been announced | [Elia press release, 4 Feb 2025](https://www.eliagroup.eu/en/press/2025/02/20250204_elia-temporarily-postpones-signing-hvdc-contracts-for-princess-elisabeth-island); [Ocean Energy Resources, 7 Jun 2025](https://ocean-energyresources.com/2025/06/07/elia-welcomes-decision-to-optimise-princess-elisabeth-project/); [HVDC World, 9 Jun 2025](https://hvdcworld.com/news/princess-elisabeth-energy-island-will-proceed-without-its-high-voltage-direct-current-hvdc-component); [Offshore Wind, 20 Jun 2025](https://www.offshorewind.biz/2025/06/20/construction-starts-on-hvac-infrastructure-for-belgian-offshore-energy-hub); [Elia NL Ventilus page](https://www.elia.be/nl/infrastructuur-en-projecten/infrastructuurprojecten/ventilus) (landing, Gezelle); [Wikipedia](https://en.wikipedia.org/wiki/Princess_Elisabeth_Island) (coordinates, 16 Dec 2026 revision) |
 | **Nautilus** (BE–GB, 1.4 GW) | not at the island: BE–GB growth sits on Nemo (landing Gezelle) through the NTC ceilings | hybrid design not pursued; point-to-point option studied; UK landing moved to Grain; Ofgem consultation on timelines Sept–Oct 2026 | [Elia project page](https://www.elia.be/en/infrastructure-and-projects/infrastructure-projects/nautilus); [National Grid](https://www.nationalgrid.com/national-grid-ventures/connection-agreement-suffolk-nautilus-interconnector-removed) |
 | **TritonLink** (BE–DK, hybrid) | not modelled (no BE–DK link in the network) | Elia and Energinet aim at 2036 (earlier TYNDP entry: 2032); in the EU list of projects of mutual interest (Delegated Regulation (EU) 2026/764) | [Elia project page](https://www.elia.be/en/infrastructure-and-projects/infrastructure-projects/tritonlink); [EUR-Lex 2026/764](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=celex%3A32026R0764) |
+
+## Phase-shifting transformers (checked 17 Dec 2026)
+
+Drawn on the report's grid maps (`config/pypsa2html.yaml`, `maps.grid.phase_shifters`); **not modelled**
+(decision P2 of `docs/logs/2026-12-18_scen_central_zbe_h35_v2_2010_1h.md`). Elia's own pages refuse
+scripted requests, so several facts come from search snippets; nothing here was checked against Elia's
+asset register.
+
+| Zone tie | Substation (Elia side) | Units / rating | Status and source |
+|---|---|---|---|
+| `BEZ BEVLG_ANT-NL` (Zandvliet–Rilland 380 kV) | Zandvliet | 1, rating not stated | Built (Elia Brabo III press release, 14 Jul 2025, via search snippet: "a phase-shifting transformer was built in Zandvliet"); planned in Verboomen et al. 2008, https://repository.tudelft.nl/file/File_1d75aacc-a45a-4896-9819-82dec0041f92 |
+| `BEZ BEVLG_LIN-NL` (Van Eyck–Maasbracht 380 kV) | Van Eyck (Kinrooi) | 2 planned in 2008 | Plans in the same TU Delft papers (one names the site Kinrooi); built status not confirmed by a primary source |
+| `BEZ BEWAL_CHA-FR` (Monceau–Chooz 220 kV) | Monceau | 1 × 400 MVA, 220/150 kV | CIGRE A2-202-2006 (grid implementation of a 400 MVA 220/150 kV PST in the Belgian network) |
+| `BEZ BEWAL_ASU-LU` (Aubange–Luxembourg 220 kV) | Aubange | 2 × 600 MVA, 220/220 kV, ±30° | Contract awarded 26 Jun 2018 (TED 425677-2018, https://ted.europa.eu/en/notice/425677-2018/pdf); commissioning date not found |
+| `BEZ BEWAL_DIN-FR` (Achêne–Lonny 380 kV) | Achêne | 1 | Delivered Nov 2025 (Elia news, Nov 2025, via search snippet); energisation not confirmed |
+
+Open: the Zandvliet and Monceau commissioning years, whether both Van Eyck units were built, and a
+2016 framework tender (TED 105840-2016) for a 220/150 kV 400 MVA unit replacing an old one at an
+unnamed site.

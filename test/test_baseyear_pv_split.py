@@ -61,21 +61,24 @@ def toy_network():
     return n
 
 
-def test_split_relabels_newest_first_on_low_voltage():
+def test_split_relabels_oldest_first_on_low_voltage():
+    """Rooftop takes the oldest vintages (the 2008-2012 residential boom), so
+    ground PV keeps the newest and no ground vintage retires early (17 Dec 2026)."""
     n = toy_network()
     split_baseyear_pv(n, "BEWAL", 1770.0)
     roof = n.generators[n.generators.carrier == "solar rooftop"]
     standing = roof[~roof.p_nom_extendable]
     assert standing.p_nom.sum() == pytest.approx(1770.0)
     assert (standing.bus == "BEWAL low voltage").all()
-    # newest vintages first: 2020 (486.1) and 2015 (800) fully, 483.9 of 2010
-    assert standing.loc["BEWAL 0 solar rooftop-2020", "p_nom"] == pytest.approx(486.1)
+    # oldest vintages first: 2010 (500) and 2015 (800) fully, 470 of 2020
+    assert standing.loc["BEWAL 0 solar rooftop-2010", "p_nom"] == pytest.approx(500.0)
     assert standing.loc["BEWAL 0 solar rooftop-2015", "p_nom"] == pytest.approx(800.0)
-    assert standing.loc["BEWAL 0 solar rooftop-2010", "p_nom"] == pytest.approx(483.9)
+    assert standing.loc["BEWAL 0 solar rooftop-2020", "p_nom"] == pytest.approx(470.0)
     assert standing.loc["BEWAL 0 solar rooftop-2010", "build_year"] == 2010
-    # utility remainder and total fleet unchanged
+    # the utility remainder is the newest vintage; total fleet unchanged
     solar = n.generators[(n.generators.carrier == "solar")]
     assert solar.p_nom.sum() == pytest.approx(16.1)
+    assert solar.build_year.min() == 2020
     total = n.generators[n.generators.carrier.str.contains("solar")].p_nom.sum()
     assert total == pytest.approx(1786.1)
     # profile copied from the carved vintage
@@ -84,6 +87,15 @@ def test_split_relabels_newest_first_on_low_voltage():
     ]
     # cost attributes follow the rooftop candidates, not utility
     assert (standing.capital_cost.round() == 84627.0).all()
+
+
+def test_split_newest_first_on_request():
+    n = toy_network()
+    split_baseyear_pv(n, "BEWAL", 1770.0, oldest_first=False)
+    roof = n.generators[(n.generators.carrier == "solar rooftop") & ~n.generators.p_nom_extendable]
+    assert roof.loc["BEWAL 0 solar rooftop-2020", "p_nom"] == pytest.approx(486.1)
+    assert roof.loc["BEWAL 0 solar rooftop-2010", "p_nom"] == pytest.approx(483.9)
+    assert n.generators[n.generators.carrier == "solar"].build_year.max() == 2010
 
 
 def test_split_short_standing_fleet_is_partial():

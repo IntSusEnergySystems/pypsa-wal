@@ -6,6 +6,7 @@
 import logging
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 logger = logging.getLogger(__name__)
@@ -208,6 +209,14 @@ def add_BEWAL_nuclear(
 
         if extendable_nuclear_links != []:
             n.links.loc[extendable_nuclear_links, "p_nom_extendable"] = True
+            # What already stands on a new-build link (Flamanville 3 on
+            # `FR nuclear-2025` in the base year, a reactor built in an earlier
+            # horizon) is kept: only an expansion is a decision. With
+            # p_nom_min = 0 the 2025 solve scrapped Flamanville 3 and booked
+            # -1.5 bn EUR/a (scen_central_zbe_h35, run log §10 item 8).
+            preset = n.links.loc[extendable_nuclear_links, "p_nom"].fillna(0.0)
+            floor = n.links.loc[extendable_nuclear_links, "p_nom_min"].fillna(0.0)
+            n.links.loc[extendable_nuclear_links, "p_nom_min"] = np.maximum(floor, preset)
 
 
 def retrofit_retired_nuclear(
@@ -368,7 +377,7 @@ def _held(by_year: dict, year: int) -> float | None:
     return None if value is None else float(value)
 
 
-def add_nuclear_lto(n, planning_horizon, costs, options: dict) -> list:
+def add_nuclear_lto(n, planning_horizon, costs, options: dict, fixed: bool = False) -> list:
     """Long-term operation of the existing fleet of a node, at life-extension cost.
 
     Without it, a reactor of the plant data retires at its data lifetime (38 to
@@ -395,6 +404,12 @@ def add_nuclear_lto(n, planning_horizon, costs, options: dict) -> list:
     existing fleet stays on the new-build link, opened per horizon by
     ``extendable_nuclear_links``. Carrier ``nuclear``, so the corridor, the
     must-run bounds and the reports treat it like any reactor.
+
+    ``fixed=True`` (the base year, add_existing_baseyear) adds the tranche at its
+    full size as a non-extendable link: in 2025 the existing fleet is a fact, not
+    a decision, and no corridor pins it (scen_central_zbe_h35 had 39.4 GW_e of
+    French nuclear in 2025 instead of about 63). It is carried like any vintage
+    and counts as standing in the next horizons until its lifetime ends.
 
     Returns the names of the links added.
     """
@@ -425,12 +440,13 @@ def add_nuclear_lto(n, planning_horizon, costs, options: dict) -> list:
                         node, planning_horizon, target, standing_e)
             continue
         attrs = template.dropna().to_dict()
+        size = room_e / efficiency
         attrs.update(
-            p_nom=0.0,
-            p_nom_min=0.0,
-            p_nom_opt=0.0,
-            p_nom_max=room_e / efficiency,
-            p_nom_extendable=True,
+            p_nom=size if fixed else 0.0,
+            p_nom_min=size if fixed else 0.0,
+            p_nom_opt=size if fixed else 0.0,
+            p_nom_max=size,
+            p_nom_extendable=not fixed,
             build_year=int(planning_horizon),
             lifetime=lifetime,
             capital_cost=capital_cost * efficiency,

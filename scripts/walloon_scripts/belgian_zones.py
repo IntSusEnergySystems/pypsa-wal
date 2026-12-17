@@ -521,6 +521,13 @@ def _split_offshore_hub(n, cfg: dict, region: str, year: int, names) -> None:
             r = float(gens.at[g, "p_nom_max"])
             room = r - e_coast - e_hub if np.isfinite(r) else np.inf
             h = float(np.clip(cap - e_hub, 0.0, max(room, 0.0)))
+            # The coast keeps R - (E_hub + h) even when the island is full
+            # (h = 0): the land-use constraint subtracts existing vintages per
+            # name prefix, so the island's fleet would otherwise not count
+            # against the regional ceiling (scen_central_zbe_h35, 2050:
+            # 9.77 GW built against a 6.27 GW ceiling).
+            if np.isfinite(r):
+                n.generators.loc[g, "p_nom_max"] = r - (e_hub + h)
             if h <= 0:
                 continue
             rows = pd.DataFrame(index=[hub["name"] + g[len(region):]])
@@ -529,10 +536,54 @@ def _split_offshore_hub(n, cfg: dict, region: str, year: int, names) -> None:
             rows["p_nom_min"] = 0.0
             rows["p_nom_max"] = e_hub + h
             _clone(n, "Generator", g, rows)
-            if np.isfinite(r):
-                n.generators.loc[g, "p_nom_max"] = r - (e_hub + h)
             logger.info("%s: %.0f MW of headroom on %s (cap %.0f MW, existing there %.0f MW).",
                         g, h, hub["name"], cap, e_hub)
+
+
+#: Static column recording a deterrent multiplied into a line's `capital_cost`
+#: (the committed-grid factor). `restore_committed_costs` divides it out of the
+#: solved network so that reports book the real annuity.
+COST_FACTOR = "committed_cost_factor"
+
+
+def restore_committed_costs(n) -> float:
+    """Divide the committed-grid deterrent out of the lines' `capital_cost`.
+
+    Called on the solved network just before export (solve_network). The LP has
+    already used the deterrent; from here on `capital_cost` is the corridor's
+    real annuity, so `make_summary` and pypsa2html book real costs (run log
+    scen_central_zbe_h35 §10 item 3: Flemish line capex 345 / 439 M EUR in
+    2025 / 2030 against 120 M EUR in 2040). Returns the factor-weighted capex
+    removed, in EUR/a (0 when nothing was marked).
+    """
+    if COST_FACTOR not in n.lines:
+        return 0.0
+    f = n.lines[COST_FACTOR].fillna(1.0)
+    marked = f.index[f != 1.0]
+    if marked.empty:
+        return 0.0
+    before = float((n.lines.loc[marked, "capital_cost"] * n.lines.loc[marked, "s_nom_opt"]).sum())
+    n.lines.loc[marked, "capital_cost"] /= f[marked]
+    n.lines.loc[marked, COST_FACTOR] = 1.0
+    after = float((n.lines.loc[marked, "capital_cost"] * n.lines.loc[marked, "s_nom_opt"]).sum())
+    logger.info("Committed-grid deterrent removed from %d lines: capex %.1f -> %.1f M EUR/a.",
+                len(marked), before / 1e6, after / 1e6)
+    return before - after
+
+
+#: Static column carrying a zone corridor's own nominal voltage (kV). Bus
+#: v_nom is not enough: a one-bus zone (Limburg) carries its 150/70 kV corridors
+#: on its 380 kV bus. pypsa2html reads it through `maps.grid.voltage_column`.
+LINE_VOLTAGE = "v_nom_line"
+
+
+def corridor_kv(value) -> float:
+    """Highest voltage in a corridor's `kv` field ("150 70" -> 150, "220 380" -> 380)."""
+    try:
+        tokens = [float(t) for t in str(value).replace(",", " ").split()]
+    except ValueError:
+        return float("nan")
+    return max(tokens) if tokens else float("nan")
 
 
 def _replace_lines(n, data: ZoneData, cfg: dict, year: int) -> None:
@@ -605,6 +656,8 @@ def _replace_lines(n, data: ZoneData, cfg: dict, year: int) -> None:
             carrier="AC", type="", lifetime=np.inf, build_year=0,
         )
     n.add("Line", add.index, **{col: add[col] for col in add.columns})
+    kv = data.lines.reindex(add.index)["kv"] if "kv" in data.lines else pd.Series(np.nan, index=add.index)
+    n.lines.loc[add.index, LINE_VOLTAGE] = kv.map(corridor_kv).values
 
 
 def _add_hv_lines(n, data: ZoneData, cfg: dict) -> None:
@@ -645,6 +698,10 @@ def _add_hv_lines(n, data: ZoneData, cfg: dict) -> None:
         lifetime=np.inf,
         build_year=0,
     )
+    # The corridor's own voltage: a one-bus zone puts a 150 kV corridor on a
+    # 380 kV bus, so the bus v_nom does not tell the level (reports, maps).
+    kv = hv_lines["kv"] if "kv" in hv_lines else pd.Series(150.0, index=hv_lines.index)
+    n.lines.loc[hv_lines.index, LINE_VOLTAGE] = kv.map(corridor_kv).values
     logger.info("HV corridors between zones: %d lines, %.0f MVA in total.", len(hv_lines), hv_lines.s_nom.sum())
 
 
@@ -914,6 +971,12 @@ def _apply_line_rules(n, data: ZoneData, cfg: dict, year: int) -> None:
     if year <= int(cfg["lines"]["committed_until"]):
         f = float(cfg["lines"]["committed_cost_factor"])
         n.lines.loc[internal, "capital_cost"] *= f
+        # Recorded so that `restore_committed_costs` can take the deterrent out
+        # of the solved network: it steers the LP, it is not a cost.
+        if COST_FACTOR not in n.lines:
+            n.lines[COST_FACTOR] = 1.0
+        n.lines[COST_FACTOR] = n.lines[COST_FACTOR].fillna(1.0)
+        n.lines.loc[internal, COST_FACTOR] *= f
         logger.info("Committed-grid horizon %s: internal zone lines cost x%.0f.", year, f)
     # Floors: candidate corridors and existing corridors a project reinforces
     # (Ventilus on Izegem-Avelgem in zbe), from their year on.
