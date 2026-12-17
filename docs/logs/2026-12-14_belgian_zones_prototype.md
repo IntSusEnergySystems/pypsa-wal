@@ -1122,3 +1122,64 @@ config/config.walloon_zbe_h35.yaml"`.
   lists 4 `add_brownfield` and 5 solves.
 * Chain settings: `cluster/config_cluster_nic6.yaml`, `SOLVE_RUNTIME=240`,
   plain solver settings.
+
+## 16. Reports of the zonal runs: landing and pypsa2html (17 Dec 2026)
+
+Done while the 2035 chain (§15) solved, on the Ventilus zbe tree (§13.7), which
+has the same grid as the 2035 run without its 2035 horizon.
+
+### 16.1 The landing of a zonal tree
+
+`nic5.sh postprocess` failed in `make_summary` on the first zonal tree:
+`share_across_endpoints` reads `static["carrier"]` of every component with a capex, and the
+EHV/HV `Transformer`s have none (KeyError). `make_summary.assign_carriers` now books them as
+`AC`, with the lines. After the fix the whole landing runs: guard ok, 7 of 7 steps, the 19 CSVs
+including the network-cost and bill files.
+
+* Transformer capex in `nodal_costs.csv`: BEVLG 14 to 25 M€/a, BEWAL 8 to 14 M€/a
+  (2025 to 2050).
+* **Reporting artefact, not fixed.** In 2025 and 2030 the internal zone lines carry the
+  10x `committed_cost_factor`, which is a deterrent against building on the committed grid.
+  `make_summary` books it as real annuities: BEVLG line capex reads 345 / 439 M€ in 2025 / 2030
+  against 120 M€ in 2040. A cost chart of a zonal run shows that jump. To fix it, either report
+  the line capex at the base cost or move the deterrent out of `capital_cost`.
+
+The landing was tested in a clone, `/scratch/ulg/thermlab/squoilin/pypsa-wal-zones-land`, because
+the 2035 orchestrator occupies `pypsa-wal-zones`. Driver: `pypsa-wal-data/tmp/zones_test/p2h/`
+(`zones_land_job.sh`, `p2h_job.sh`, test config `config/pypsa2html.yaml`).
+
+### 16.2 What the congestion probe showed (`congestion_probe.py`, zbe 2040 / 2050)
+
+* **The 150/70 kV corridors bind, not the 380 kV ones.** In 2040 the HV corridors HVV–BWA,
+  DEN–HVV and GNT–KUS are at their usable capacity 2 200 / 2 000 / 1 800 h a year. The most
+  loaded 380 kV corridor (GNT–KUS, expanded by 3.1 GW) reaches its limit 131 h.
+* **Interconnectors**: ALEGrO (DE→LGE) is at its limit about 6 100 h and Nemo (GB→KUS) about
+  5 600 h. On the FR border, ASU–FR runs at 90 % or more of its capacity for 7 200 h.
+* **Prices**: the time-averaged spread between Belgian buses is 55 €/MWh (max − min, 2040).
+  In 2050 the 150 kV buses of several Walloon zones sit well above their 380 kV buses
+  (Charleroi 163 vs 124, Brabant wallon HV 211), i.e. the EHV/HV transformers bind.
+* Line rents, BE-touching lines, 2040: 805 M€/a, of which 12 lines negative (loop flows).
+
+### 16.3 pypsa2html
+
+On the `grid-maps` branch of `../pypsa2html` (commit `a2f6b86`, not merged, not pushed); design
+note D26:
+
+* Four new sections at the top of the Maps page:
+  * a congestion map: width = usable capacity, colour = share of hours at the limit, arrow =
+    net flow, transformers as rings, the 380 / 150 kV corridors side by side, border lines as
+    stubs labelled with the neighbour;
+  * a nodal-price map: concentric discs per voltage level;
+  * the branches most often at their limit;
+  * their loading-duration curves.
+* Configured in `config/pypsa2html.yaml` `maps:`: the map zooms on Belgium, draws the zone
+  outlines of the zbe / z11 runs and hides the `zone hub` links.
+* Three bugs fixed:
+  * The static PNG maps were empty in every recent report (the regions file is a shared
+    resource one level up).
+  * The AC dispatch and balance crashed on transformers.
+  * **The AC dispatch of every published report stacked the exchange twice**:
+    "transmission lines" and `Imports_Exports` are identical series. Brussels' import through
+    its AC link is now counted as an import.
+* The full zbe report builds without errors: about 1.5 min and 6.5 GB on a NIC6 node. The Maps
+  page is 1 MB.

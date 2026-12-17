@@ -37,6 +37,16 @@ OUTPUTS = [
 def assign_carriers(n: pypsa.Network) -> None:
     if "carrier" not in n.lines:
         n.lines["carrier"] = "AC"
+    # PyPSA's Transformer has no carrier attribute. The zonal split of a region
+    # (belgian_zones.py) adds EHV/HV transformers, and share_across_endpoints
+    # reads static["carrier"] of every component with a capex: KeyError on the
+    # first zonal tree (17 Dec 2026). They are AC transmission, booked with the lines.
+    if not n.transformers.empty:
+        carrier = n.transformers.get("carrier")
+        if carrier is None:
+            n.transformers["carrier"] = "AC"
+        else:
+            n.transformers["carrier"] = carrier.fillna("").replace("", "AC")
 
 
 def assign_locations(n: pypsa.Network) -> None:

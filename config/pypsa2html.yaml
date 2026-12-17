@@ -273,6 +273,22 @@ output:
   # From results/walloon/<run>/html/pypsa/ to the comparison report.
   compare_url: ../../../compare/index.html
 
+# Maps page (pypsa2html >= 17 Dec 2026): the interactive electricity-grid maps
+# (congestion, nodal prices) zoom on Belgium; the zonal runs (walloon_zones,
+# docs/transmission-granularity-plan.md) draw their zone outlines, one zoning
+# file per run family because zbe and z11 reuse some zone names for other shapes.
+# The `zone hub` links of a split region are virtual (fixed-share feeders of the
+# regional bus), not transmission: they are left off the maps and rankings.
+maps:
+  focus: [BEWAL, BEVLG, BEBRU]
+  overlays:
+    - {file: data/walloon/grid_be/zbe/zones.geojson, name_column: zone, label_column: label,
+       scenarios: ["*_zbe*"]}
+    - {file: data/walloon/grid_be/z11/zones.geojson, name_column: zone, label_column: label,
+       scenarios: ["*_z11*"]}
+  grid:
+    exclude_link_carriers: [zone hub]
+
 # Comparison report (pypsa2html >= 12 Oct 2026): built from the scenarios'
 # summary.json files (`pypsa2html compare`), never from the networks.
 # A scenario listed above but not solved yet -- or solved on another
