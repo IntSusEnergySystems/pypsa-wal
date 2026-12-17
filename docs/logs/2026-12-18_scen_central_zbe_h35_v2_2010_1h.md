@@ -77,12 +77,13 @@ As `scen_central_zbe_h35` (previous log §3), with the changes of §0. TIMES exp
 
 ## 4. Execution — where and how
 
-Planned:
-1. Sync the code to `pypsa-wal-zones` and to the landing clone, by content only.
-2. Run `prepare-remote` for both runs (one NIC6 job).
-3. Launch a gated chain: the launcher stops unless the dry run lists exactly 8 `add_brownfield` and 10
-   solves. The two chains run in parallel, each with 40 cores / 75 000 MB per solve.
-4. Then landing, report, review and publication, as for the previous run.
+| Phase | Where | Status (17 Dec 2026, evening) |
+|---|---|---|
+| Code sync | `pypsa-wal-zones` and the landing clone `pypsa-wal-zones-land`, content-only | Done. **Incident:** the first sync replaced 30 real TIMES `.vd` files in `pypsa-wal-zones/data/walloon/` with dangling links (they are symlinks on the office computer). They were restored with `cp -p` from the landing clone, which has the same checksum (`05ef2919…` for the export of this run) and the original mtime. The landing-clone sync excluded `*.vd` |
+| Prepare | NIC6 compute node, `prepare-remote`, job **178115** (32 cores, 60 800 MB, 180 min), 244 jobs for both runs | Queued (`ReqNodeNotAvail`: maintenance) |
+| Gate and launch | `pypsa-wal-data/tmp/zones_test/p2h/v2_chain.sh` (office computer, background, one ssh every 10 min) | Waits for 178115. Then: `PREPARE_REMOTE_EXIT=0`; `v2_prepared_check.py` on the 2025 networks (fixed French tranche, French fixed fleet 61.27 GW_e, Flamanville 3 kept, GB < 6 GW_e, no nuclear built after 2025, gas storage preset, `v_nom_line`, committed-grid factor recorded); dry run = 8 `add_brownfield` + 10 solves; then `nic5.sh solve` (40 cores / 75 000 MB, `SOLVE_RUNTIME=240`) |
+| Landing, reports, comparison | `p2h-zones/v2_after.sh` (NIC6 login node, pid 698670, one check every 10 min) | When the 10 networks exist and the orchestrator has stopped: landing of each run (`zones_land_job.sh`, one after the other), pypsa2html build of each (`p2h_job.sh build`), comparison zonal vs twin (`out/compare_v2`, reference `scen_central_h35_v2`) |
+| HTML report | pypsa2html `main` at `2a8e6e5` (new capacity charts and grid maps, §0.2), copied to `/scratch/users/s/q/squoilin/pypsa2html`; config `p2h-zones/config/pypsa2html.yaml` generated from the repo config (root, scenarios, output) | Checked on `scen_central_zbe_h35` (Maps and Capacities pages rebuilt on the login node, 4.4 GB, 4 min): the three regions with their real outlines, `zone hub` gone, producers positive and consumers negative |
 
 ## 5.–11.
 
