@@ -288,6 +288,33 @@ maps:
        scenarios: ["*_z11*"]}
   grid:
     exclude_link_carriers: [zone hub]
+    # Own voltage of the Belgian zone corridors (written by belgian_zones.py):
+    # a one-bus zone (Limburg) carries its 150 kV corridors on a 380 kV bus.
+    voltage_column: v_nom_line
+    # Phase-shifting transformers on Belgian ties (data/walloon/grid_be/SOURCES.md,
+    # "Phase-shifting transformers"). Drawn only: not modelled (decision P2 of
+    # docs/logs/2026-12-18_scen_central_zbe_h35_v2_2010_1h.md).
+    phase_shifters:
+      - BEZ BEVLG_ANT-NL   # Zandvliet - Rilland
+      - BEZ BEVLG_LIN-NL   # Van Eyck - Maasbracht
+      - BEZ BEWAL_CHA-FR   # Monceau - Chooz 220 kV
+      - BEZ BEWAL_ASU-LU   # Aubange - Luxembourg 220 kV
+      - BEZ BEWAL_DIN-FR   # Achene - Lonny (delivered Nov 2025)
+    # The three Belgian regions in light colours; neighbours stay neutral.
+    focus_colors: {BEWAL: "#fde9c9", BEVLG: "#dcecf9", BEBRU: "#e9e0f4"}
+    # The model's regions are Voronoi cells (BEBRU about 50 x 55 km); the fills
+    # use the real outlines: the zbe zones (arrondissement groups) dissolved by
+    # region. Display only, for every scenario.
+    focus_shapes: {file: data/walloon/grid_be/zbe/zones.geojson, name_column: zone, group_column: region}
+
+# Capacity charts: the zone hub links (fictitious 100 GW feeders between a
+# regional hub bus and its zones) are electricity-to-electricity and already
+# left out of the signed charts; excluding them here also keeps them out of the
+# legacy power table that the key figures and summaries read.
+# Pipelines draw a little electricity for compression (a third port), so the
+# port rule would list them among the electricity consumers: left out.
+capacities:
+  exclude: [zone hub, "*pipeline*"]
 
 # Comparison report (pypsa2html >= 12 Oct 2026): built from the scenarios'
 # summary.json files (`pypsa2html compare`), never from the networks.
