@@ -1,6 +1,6 @@
 # Solve log — `scen_central_zbe_h35` (Belgium in zones, 2035 horizon)
 
-Status on 17 Dec 2026, 14:40: **completed**. All five horizons solved at the first attempt, and the
+Status on 17 Dec 2026, 15:40: **completed, reviewed (§11) and published (§8)**. All five horizons solved at the first attempt, and the
 landing and the pypsa2html report ran automatically. Several results are biased by defects found in
 this run, so it tests the 2035 horizon and the island; it is not a reference run (§11). The setup is
 described in `2026-12-14_belgian_zones_prototype.md` §15. The **corrections to make before the next
@@ -270,7 +270,12 @@ landing, they are also in `pypsa-wal-zones-land/results/walloon/scen_central_zbe
 
 ## 8. Publication
 
-n/a: prototype run, not published.
+| Item | Value |
+|---|---|
+| Raw results / Explorer (S3) | not published: prototype run, no ClimAct extraction |
+| HTML report | `https://pypsa.squoilin.eu/scen_central_zbe_h35_20261217/`, published 17 Dec on the user's request. Hub page with a banner (internal prototype test, read the review first), the pypsa2html report (`pypsa/`), the review and next steps (`review.html`), a comparison with `scen_central_zbe` (`compare/`), and links to the TIMES Sankeys and indicators of the published `scen_central_20261019` (same TIMES export) |
+| How | report built on NIC6 (job 177022, repo `config/pypsa2html.yaml` apart from the scenario list and output folders); comparison built on the NIC6 login node from the two summary files (`pypsa2html compare`, 16 s); hub, banner and review page written by hand with the `write_html_hub` template; rsync from the office computer with the `publish_html` options (`--delete --chmod=D755,F644`, key `rsa_labothap`), staging folder `pypsa-wal-data/tmp/zones_test/p2h/publish/scen_central_zbe_h35/html/`. The Snakemake rules were not used: the networks are not on the office computer |
+| Known link defect | the report's "Compare scenarios" header link points to `/compare/index.html` at the site root, which does not exist (the same in every published report). The comparison is linked from the hub instead |
 
 ## 9. Issues encountered and fixes
 
@@ -402,32 +407,173 @@ To be reviewed together before the next run (user, 17 Dec 2026). Item 1 is alrea
 
 ## 11. Critical review
 
-**What holds.**
-* The chain is tractable: five horizons in 5 h 34 min, at most 56 GiB per solve, with no numerical
-  trouble.
-* The 2035 horizon, the per-year offshore ceiling (to 2040) and the island behave as designed. The
-  island takes the new vintages, and its export link carries them without binding.
-* Boucle du Hainaut and Ventilus never reach their limits.
-* As in `scen_central_zbe`, congestion sits on the fixed 150/70 kV corridors and on the small southern
-  ties (South Ardenne–LU and –FR). Their hours depend on the assumed MVA (§12.1 of the prototype log).
+**Reviewed by / date:** Claude (agent), 17 Dec 2026, against `docs/run-review-checklist.md`. The scripted half
+ran on NIC6 in the landing clone, one horizon at a time because the batch nodes were in maintenance
+(`review_run.py results/walloon/scen_central_zbe_h35 --horizons <y>`, 16 s and 4.5 GB each; outputs in
+`p2h-zones/logs/review_<y>.txt`). For comparison, the same checks ran on `scen_central_zbe` (2040, 2050) and
+on the three-region `scen_central` (2030, 2050).
 
-**What does not.**
-* **2050 for Belgium**: offshore is 3.5 GW above its ceiling (item 7). This drives the coast's grid
-  builds, the Belgian balance and the 2050 prices.
-* **2025 in every country around Belgium**: France is short of about 23 GW_e of nuclear, Hinkley Point C
-  runs already, and Flamanville 3 is scrapped (item 8).
-* **2030–2040 French nuclear**: it is rebuilt at EPR cost (item 1, fixed in code, not in this run).
-* **Wallonia in 2040**: the prices and the solar/CCGT mix partly reflect the per-step build-rate
-  allowance of a 5-year grid (item 9), not only the economics.
-* **Objectives**: every horizon carries 14.3 bn of re-charged gas storage (item 4). The cost tables of
-  2025/2030 carry the ×10 committed-grid factor (item 3).
+**Headline counts** (`review_run.py`, PASS · WARN · FAIL):
+* 2025: 52 · 4 · 5
+* 2030: 35 · 4 · 5
+* 2035: 38 · 5 · 3
+* 2040: 41 · 5 · 1
+* 2050: 38 · 5 · 2
 
-**Status.** This run is a test of the 2035 horizon and the island. `scen_central_zbe` remains the
-Belgium-wide reference zonal run until the corrections of §10 have been decided together and the chain
-has been re-run.
+All but one of the FAILs are either pre-existing (the three-region `scen_central` shows the same ones) or
+a limit of the script on a zonal network (table below). The script does not check the Belgian offshore
+ceiling, so it misses the main defect of this run (R1).
 
-**Not to be cited outside the team:**
-* every objective and system-cost figure;
-* the neighbours' nuclear fleets and investment;
-* 2050 Belgian offshore, grid builds and prices;
-* the 2040 Walloon prices and mix.
+| Level | Verdict |
+|---|---|
+| 0 provenance | **pass**. The five horizon configs are identical apart from `planning_horizons`; TIMES export `scen_central_v1_3gw_261019_1910.vd`, 1 h, weather 2010. The code is `613d2c93`; later commits are not in the run (§1) |
+| 0b commit intent | **fail**: one mechanism does not do what its commit said (R1); the others pass (table below) |
+| 1 solve | **pass**: five `Optimal objective`, crossover off (interior points), the usual "large bounds" warnings |
+| 2 TIMES soft link | **pass with caveats**. Pre-existing: in 2050, the biomass boilers deliver 48 % of their pinned heat (0.95 TWh_th; heat pumps take the rest), as in every run since August. Coal for industry 2035 is 0.000 vs 0.000 TWh (a −23 % artefact on zero) |
+| 3 accounting | **pass with caveats**. Pre-existing: the Sankey node `enc_pe` has an inflow gap of +6 to +10 TWh (§10 item 5). In 2050, 0.95 bn of the objective is not attributed by the statistics split |
+| 4 constraint compliance | **fail** on the offshore ceiling in 2050 (R1). Script FAILs, all explained in the table below |
+| 5 realism | **caveats**: the 2025 neighbours' nuclear (R2), Walloon 2040 solar (R4). BEWAL capacity factors are within the expected ranges in every horizon |
+| 6 prices / costs | **caveats**: inflated objectives (R5); the Walloon 2040 shadow prices (R4); 2050 shadow prices on biomass and CO₂ (R6); negative zone prices (R7) |
+| 7 TIMES consistency | not assessed beyond level 2. The zones do not change the TIMES side, so it is the central's |
+| 8 robustness | one weather year, interior-point solutions, no sensitivity. The 5- against 10-year grid is a sensitivity in itself, and it moves Wallonia's 2040 mix (R4) |
+
+**Script FAILs explained:**
+
+| FAIL | Horizons | Explanation | Status |
+|---|---|---|---|
+| GB nuclear above its corridor max (8 664 vs 5 900 MW_e; 4 690 vs 2 800; 4 690 vs 4 500) | 2025, 2030, 2035 | Hinkley Point C is a fixed asset from the base year (R2); the max cannot remove fixed capacity | pre-existing, the same in `scen_central` |
+| NL nuclear 515 vs 485 MW_e | 2025, 2030 | Borssele's plant-data capacity is 6 % above the corridor's net rating | pre-existing |
+| FR nuclear 59 758 vs 54 000 MW_e | 2050 | the 2030 rebuild (60-year life) is still standing in 2050 (R3) | pre-existing, fixed in code (`4b7b841a`) |
+| DE nuclear "0 vs 0" | all | false positive of the script (a zero total against a zero max) | script |
+| BEWAL ground PV 897 MW vs agri-PV potential 200 MW | 2025, 2030 | the standing ground PV fleet is compared with the potential for *new* agri-PV | pre-existing |
+| BEWAL–BEVLG usable capacity above its NTC (5.5 vs 3.6 GW; 11.9 vs 9.6 GW) | 2025, 2030, 2035 | by design: in the zonal model the zone corridors replace the regional-pair NTC rows (§3.1 of the prototype log). The script does not know | zonal |
+
+### Commit intent (level 0b)
+
+Previous run of the same model: `scen_central_zbe` (with Ventilus), code `b19921e5`. Commits since then
+that are in this run:
+
+| Commit | Class | Intended behaviour | Observed in this tree | Verdict |
+|---|---|---|---|---|
+| `278431d9` | physics | Island bus with an export link of 0 / 2 100 / 3 500 MW from 2025 / 2030 / 2035. New `offwind-ac` vintages go to the island up to min(3 500, export), and the coast keeps the rest of the regional ceiling. Boucle du Hainaut from 2033 | Link 0 / 2 100 / 3 500 / 3 500 / 3 500 MW. Island vintages of 2.09 GW (2035) and 1.41 GW (2040). Boucle at 8.57 GVA from 2035. **Once the island is full (2050) the coast keeps the whole regional ceiling** | **fail** (R1) |
+| `7f9e75eb` | data | Belgian offshore `p_nom_max` per horizon: 4 362 / 5 800 / 6 000 / 6 267 MW | 4.36 GW (2035) and 5.80 GW (2040) built, the ceiling binding; 2050 9.77 GW through R1 | pass for the inputs; fail in effect in 2050 |
+| `613d2c93` | config | Horizons 2025/30/35/40/50 with weights 5/5/5/10/10; 2035 import cap of 4.54 TWh; 5-year overlay re-synced (`budget_national`) | Five networks, configs identical apart from horizons. Import cap present 2030–2050 (2035 slack, −6.6 TWh net). Walloon CO₂ budget binding 2030–2040 | pass |
+| `84768e87`, `4dd54e1e` | docs | – | – | n/a |
+| pypsa2html `a2f6b86` | report | Grid congestion and price maps; AC dispatch without double counting | Report built, 0 errors; the Maps page has all five horizons | pass |
+
+### Findings
+
+**R1. The Belgian offshore ceiling is lost once the island is full (2050: 9.77 GW against 6.27 GW).**
+* **Cause.** A bug in `belgian_zones._split_offshore_hub` (§10 item 7).
+* **Effect.**
+  * Belgian offshore is 3.5 GW and about 14 TWh above the ceiling.
+  * Gent–Coast is built +2.8 GVA.
+  * The Belgian 2050 balance and prices are biased.
+* **2025–2040 are correct.**
+* **To do:** the one-line fix and a test.
+
+**R2. The neighbours' nuclear fleets in 2025.**
+* **France:** 39.4 GW_e instead of about 63 GW.
+* **Flamanville 3:** scrapped, which takes −1.5 bn off the 2025 objective.
+* **Great Britain:** 8.7 GW_e instead of about 5.9, because it already counts Hinkley Point C.
+* **Effect:** the 2025 flows and prices around Belgium are wrong. This is common to every run that uses this
+  base year, including the published central batch.
+* **To do:** §10 item 8.
+
+**R3. The French fleet is rebuilt at EPR cost** (2030 +49.8 GW_e, 2035 +6.8, 2040 +3.1). As a consequence
+it stays at 59.8 GW_e in 2050, against a 54 GW maximum.
+* **Effect:** 45 bn in the 2030 objective, and a French fleet too large in 2050.
+* **Already fixed in code** (`4b7b841a`, §10 item 1). Not in this run.
+
+**R4. Wallonia in 2040 is shaped by the solar build-rate limit of the 5-year grid.**
+* **The limit binds.** New solar (ground and rooftop) is capped at 6.6 GW per 5-year step. This run used
+  3.5 GW in 2035, and the unused allowance is lost.
+* **The rooftop floor takes 4.6 GW of 2040's 6.6.**
+* **Result, against `scen_central_zbe`:** ground PV 2.4 GW against 5.5, batteries 6.2 against 11.9 GWh, CCGT
+  5.45 against 4.62 GW.
+* **Duals:**
+  * the import cap's shadow price is −36.4 EUR/MWh against −6.0;
+  * the Walloon CO₂ budget's dual is 143 against 47 EUR/t (BEWAL effective CO₂ price 261 against
+    168 EUR/t);
+  * Walloon prices are about 30 EUR/MWh higher.
+* **To do:** §10 item 9 (a design decision).
+
+**R5. The objectives are inflated without any effect on decisions.**
+* Existing gas storage is charged as new in every horizon (14.3 bn/a, §10 item 4).
+* The ×10 committed-grid factor appears in the 2025/2030 cost tables (§10 item 3).
+* EHV/HV transformers are re-charged, but only for 6–19 M EUR/a (negligible).
+
+**R6. Model-wide 2050 values (pre-existing, not zonal).**
+* The EU biomass limit has a shadow price of about −1 000 EUR/MWh.
+* The 2050 CO₂ price is about 675 EUR/t.
+* The three-region `scen_central` shows the same (−991 EUR/MWh, 673 EUR/t).
+* **To do:** worth a look in the next general review of the central, not here.
+
+**R7. Zonal artefacts already known from the prototype.**
+* Negative prices at Flemish nodes in 2050 (Dendermonde 1 869 h, Waasland 1 557 h, Antwerpen 1 454 h),
+  caused by the single hub key.
+* The fixed 150 kV corridors bind on assumed MVA ratings.
+* Zero-cost capacities must not be plotted: 100 GW of hub links, and the Brussels link drawn as a 100 GW
+  branch on the congestion map.
+
+### What passed cleanly
+
+* The solves: five horizons at the first attempt with plain settings, 5 h 34 min, at most 56 GiB per solve.
+* Provenance: configs, TIMES export, resolution, weather year.
+* The island and the per-year ceiling through 2040; Boucle du Hainaut and Ventilus present from 2035 and
+  never at their limits.
+* Wallonia's import cap: respected in every horizon, binding only in 2040.
+* BEWAL capacity factors (onshore wind, ground PV, rooftop, run-of-river) within the expected ranges in
+  every horizon.
+* The TIMES transfers (EV and the other carriers), apart from the pre-existing 2050 biomass-boiler item.
+* Landing and pypsa2html on a five-horizon zonal tree, with no error.
+
+### Numbers that must not be cited outside the team
+
+* Every objective and system-cost figure (R3, R5).
+* 2025 results around Belgium: flows, prices, French and British supply (R2).
+* The neighbours' nuclear fleets and investment (R2, R3).
+* 2050 Belgian offshore, the coast's grid builds, Belgian 2050 prices and balance (R1).
+* Wallonia's 2040 prices and mix (R4).
+
+## 12. Next steps
+
+Agreed on 17 Dec: corrections are decided **together** before the next run, and no run is launched before
+that. NIC6's batch nodes are in maintenance (from 13:56 on 17 Dec): check `sinfo` before planning a run.
+
+**Step 1: decisions (user, with Claude).** One answer per line, in this order:
+
+| # | Item | Decision needed | Proposal |
+|---|---|---|---|
+| D1 | R1 offshore ceiling (§10 item 7) | confirm | apply the one-line fix and its test |
+| D2 | R2 2025 nuclear (§10 item 8) | which mechanism, which values | add FR 2025 to `nuclear_lto` (62.9 GW) and call it in the base year; keep Flamanville 3 (`p_nom_min = p_nom`); leave plants commissioned after 2025 (Hinkley Point C) out of the base year |
+| D3 | R3 French nuclear (§10 item 1) | keep or revise `4b7b841a` | keep (already committed) |
+| D4 | Dutch 2040 corridor (§10 item 2) | keep 2.1 GW in 2040, or delay it | to discuss |
+| D5 | R4 build-rate allowance (§10 item 9) | cumulative, carry-forward, or as is | cumulative allowance since the base year |
+| D6 | Gas storage (§10 item 4) | apply | `e_nom = e_nom_min` for the existing floors (no decision changes; −14.3 bn on every objective) |
+| D7 | Committed-grid factor in the cost tables (§10 item 3) | where to correct | report lines at their base cost in `make_summary` |
+| D8 | Scope of the re-run | which runs | see step 3 |
+
+**Step 2: implementation (Claude, after step 1).**
+* Code and tests on `belgian-zones` for D1, D2, D5, D6 and D7.
+* `review_run.py`:
+  * skip the region-pair NTC check when `walloon_zones` is on;
+  * drop the "0 vs 0" false positive;
+  * add a Belgian offshore ceiling check, so that R1 would fail loudly.
+* Dry runs before any launch.
+
+**Step 3: re-runs (after step 2, when NIC6 is back).**
+* `scen_central_zbe_h35` again: about 5.5 h on NIC6, plus landing, report, review and publication.
+* R2 and R3 (and D6) are not zonal. They change every run that uses this base year, including the published
+  three-region central batch.
+* So D8 decides whether the three-region `scen_central` is re-run too. That gives a like-for-like reference,
+  and the cabinet batch's 2025 and nuclear results would be corrected.
+
+**Step 4: after the re-run.**
+* Review against this checklist.
+* Publish.
+* Compare with `scen_central_zbe` and `scen_central`.
+* Decide whether the 5-year zonal run replaces `scen_central_zbe` as the Belgium-wide reference.
+
+**Not blocking:** the Sankey imbalance (§10 item 5), the 2050 biomass shadow price (R6), and the report's broken
+"Compare scenarios" link (§8).
