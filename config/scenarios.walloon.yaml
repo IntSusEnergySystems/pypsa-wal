@@ -541,6 +541,41 @@ scen_central_zbe:
       2040: 6.47
       2050: 10.0
 
+# Belgium-wide zonal run on the grid 2025, 2030, 2035, 2040, 2050 (17 Dec 2026):
+# scen_central_zbe plus the 2035 horizon (overlay config/config.walloon_zbe_h35.yaml
+# after config/config.walloon_5y.yaml). 2035 import cap 4.54 TWh = TIMES
+# Transfo_Imp of the same export (extract_times_softlink_values.py --horizons;
+# it reproduces 2.94 / 6.47 / 10.0 for the other years).
+scen_central_zbe_h35:
+  walloon_zones:
+    enable: true
+    zoning: zbe
+  sector:
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
+    rooftop_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_pv_rooftop_share_scen_central.csv
+    industry_cc_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_industrial_capture_scen_central.csv
+  electricity:
+    retrofit_nuclear_once: false
+  solving:
+    agg_p_nom_limits:
+      file: data/walloon/agg_p_nom_minmax_demande_haute.csv
+  self_sufficiency:
+    self_sufficiency_constraint: true
+    mode: absolute
+    nodes:
+    - BEWAL
+    limit_twh:
+      2030: 2.94
+      2035: 4.54
+      2040: 6.47
+      2050: 10.0
+
 # Renewable-cost sensitivity of the central (17 Oct 2026): the cost of renewable
 # technologies - wind, PV, hydro, geothermal, solar heat and the biogas chain (investment,
 # FOM, VOM, fuel, lifetime; list in scripts/walloon_scripts/build_flat_res_costs.py) - is held flat at

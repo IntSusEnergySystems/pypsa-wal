@@ -119,7 +119,9 @@ prototype.
 
 ### Ongoing
 
-Nothing is running.
+* `scen_central_zbe_h35`: the Belgium-wide zoning on 2025, 2030, 2035, 2040,
+  2050, with the offshore potential per horizon (log §15). Prepare job on NIC6
+  on 17 Dec, then the five solves.
 
 ### Pending
 

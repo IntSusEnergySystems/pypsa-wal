@@ -1070,3 +1070,55 @@ come from search results and the press.
     zones on the coast bus (the three-region run 2.2 GW).
 * **Island as an interconnector node:** attach Nautilus or TritonLink once the
   replacement concept is decided.
+
+## 15. Belgium-wide run with a 2035 horizon (`scen_central_zbe_h35`, 17 Dec 2026)
+
+**Grid.** 2025, 2030, 2035, 2040, 2050: 2035 is added and 2045 left out.
+PyPSA-Eur's myopic chain takes any increasing list; each horizon's brownfield
+is the previous one.
+* Weights (gap to the next horizon; the last repeats the previous gap):
+  5, 5, 5, 10, 10. That spans 35 years, the same as the 10-year grid, so
+  cumulative totals remain comparable with the other runs
+  (`docs/five_year_periods.md` §5).
+* No 6-horizon chain has been solved on this model yet. This is the first solve
+  of a 2035 horizon.
+
+**Config.** `CONFIGFILE="config/config.walloon.yaml config/config.walloon_5y.yaml
+config/config.walloon_zbe_h35.yaml"`.
+* The 5-year overlay brings every 2035-keyed setting: `co2_budget` 0.35,
+  `budget_national`, transport shares, nuclear extendability,
+  `transmission_limit_myopic`.
+* The new overlay sets the five horizons, run name `scen_central_zbe_h35` and
+  prefix `walloon`, and carries the `budget_national` block that
+  `build_common_parameters.py --config … --check` validates.
+* **Stale value found and fixed:** the 5-year overlay had BEWAL 2040 = 0.25,
+  but the master table says 0.15 (as in the 10-year config). `--write` re-synced
+  both overlays, and both grids now pass `--check`.
+* Scenario block `scen_central_zbe_h35` = `scen_central_zbe` plus the 2035
+  import cap: **4.54 TWh**, TIMES `Transfo_Imp` of the same export
+  (`extract_times_softlink_values.py --horizons`, which reproduces 2.94 / 6.47 /
+  10.0 for the other years). Without it the 2035 cap would be inactive.
+* TIMES side files (rooftop floor, industrial capture) and `ntc_2035.csv`
+  already carry 2035.
+
+**Inputs that differ from the zbe chain of §13.7.**
+* **Belgian offshore potential** per horizon (`renewable-potentials.md` §2.1):
+  4 362 / 5 800 / 6 000 / 6 267 MW in 2035 / 2040 / 2045 / 2050, instead of
+  8 000. Each year's row has its own reference in
+  `config/input_parameters_for_models.csv`, materialised into all potentials
+  files.
+* **Offshore hub** (§14): export 3 500 MW from 2035. The 2035 vintage can put
+  at most min(3 500, 4 362 − existing ≈ 2 090) MW on the island.
+* **Boucle du Hainaut from 2033**, so it is in from the 2035 horizon. Ventilus
+  (2031) is also in from 2035. The committed-grid cost factor stops after 2030.
+
+**Launch.**
+* The code and inputs were synced to `/scratch/ulg/thermlab/squoilin/pypsa-wal-zones`
+  by content only, so the other runs' mtimes are untouched.
+* The prepare dry run planned 123 jobs: a fresh tree for the run, using the
+  shared weather resources.
+* Prepare job 164783 (32 cores, 60.8 GB, 90 min) started at 07:55.
+* The chain is then launched by a gated script: it stops unless the dry run
+  lists 4 `add_brownfield` and 5 solves.
+* Chain settings: `cluster/config_cluster_nic6.yaml`, `SOLVE_RUNTIME=240`,
+  plain solver settings.
