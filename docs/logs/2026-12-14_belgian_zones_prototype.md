@@ -1058,12 +1058,14 @@ come from search results and the press.
 
 ### 14.4 Open
 
-* **Ceiling beyond the Princess Elisabeth Zone.** The 8 GW is the 2040 target of
+* **Ceiling beyond the Princess Elisabeth Zone (settled).** The 8 GW is the 2040 target of
   the Esbjerg and Ostend declarations, not a sea potential. Belgian waters hold
   5.8 GW until the eastern zone is repowered (+0.5 to +1.1 GW, in the 2040s).
   The rest of the 8 GW would be capacity abroad.
-  * Proposed per-horizon ceiling (`docs/renewable-potentials.md` §2.1):
-    5.8 GW in 2040, 6.0 GW in 2045, 6.3 GW in 2050.
+  * Applied on 17 Dec (upper estimate, `docs/renewable-potentials.md` §2.1):
+    a per-horizon ceiling of 4 362 / 5 800 / 6 000 / 6 267 MW in
+    2035 / 2040 / 2045 / 2050. The 2050 value is the PEZ plus the repowered
+    eastern zone at 2 767 MW, the maximum of the FPS Economy repowering study.
   * With the current ceiling, the 2040 zbe run puts 1.5 GW beyond the designated
     zones on the coast bus (the three-region run 2.2 GW).
 * **Island as an interconnector node:** attach Nautilus or TritonLink once the

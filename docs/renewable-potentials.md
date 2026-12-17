@@ -59,7 +59,7 @@ no more meaningful than 2 MW/km² was.
 
 | node | offshore potential | source |
 |---|---:|---|
-| BEVLG | 8 000 | the 2040 target of the Esbjerg (2022) and Ostend (2023) declarations; more than Belgian waters can hold before 2050 (see §2.1; on the delivery date of the first 5.8 GW see §4.2) |
+| BEVLG | 8 000 → **per horizon since 2026-12-17**: 4 362 / 5 800 / 6 000 / 6 267 in 2035–2050 (2025 and 2030 kept at 8 000) | 8 000 was the 2040 target of the Esbjerg and Ostend declarations, which Belgian waters cannot hold (§2.1); now the upper estimate of what they can, from the FPS Economy repowering study |
 | DE | 70 000 | WindSeeG (30 GW 2030 / 40 GW 2035 / 70 GW 2045) |
 | NL | 50 000 | North Sea Wind Energy Infrastructure Plan, Jul 2025 |
 | GB | 80 000 | Clean Power 2030 trajectory extended |
@@ -70,7 +70,7 @@ no source at all.
 
 ### 2.1 The Belgian 8 GW: where it comes from, and when it can be unlocked
 
-**Reviewed 2026-12-17.** Several elia.be and belgium.be pages refuse scripted
+**Reviewed 2026-12-17, implemented the same day (upper estimate).** Several elia.be and belgium.be pages refuse scripted
 requests, so the facts below come from search results, the press and the
 documents listed. Check them on the original pages before any publication.
 
@@ -96,13 +96,23 @@ spatial plan 2026–2034 (in force 20 Mar 2026) adds no new wind zone:
 | Reserve for "optimisation" of the eastern zone (MSP 2026–2034) | not found | — | — | reserved for repowering, no capacity assigned |
 
 * **Without repowering**, the designated total is 5.8 GW.
-* **Repowering the eastern zone** at PEZ density (12.3 MW/km²) gives about
-  2.8 GW, i.e. +0.5 GW. At 15 MW/km² (20 MW-class turbines) it gives 3.4 GW,
-  i.e. +1.1 GW. The reserve area may add to this.
-* The government has commissioned a repowering study (FPS Economy,
-  `2022/77268/E2/REPOWERING`, PDF of 18 MB on economie.fgov.be). Its capacity
-  figure **could not be read here** (the file only downloads); that figure would
-  settle the range.
+* **Repowering the eastern zone.** The FPS Economy study (3E and DLA Piper,
+  *Repowering the Eastern offshore wind zones*, final, 1 Mar 2024; raw PDF in
+  `pypsa-wal-data/grid_be/sources/fps_repowering_eastern_zone/`) compares 11
+  repowering scenarios at two densities, 10 and 12.5 MW/km² (12.5 being the
+  PEZ target).
+  * At 10 MW/km² the repowered zone holds 1 676–2 207 MW: **no more than
+    today's 2 261 MW**. Repowering raises energy (capacity factor 41–45 %
+    against 34 %), not capacity.
+  * At 12.5 MW/km² it holds 2 102–2 767 MW. The maximum, **2 767 MW** (119
+    turbines of 17–25 MW, 9.7 TWh/a), is reached in scenarios S3B/S3C. These
+    merge the concessions into four new zones and add the 41.5 km² extension
+    of the eastern zone. That extension is the "optimisation" reserve of the
+    marine spatial plan, still a hypothesis at the time of the study.
+  * The study prefers 12.5 MW/km²: +22 % energy for +3.5 % LCOE (wake
+    losses). It does not look at higher densities, so **+0.5 GW is the upper
+    estimate**. The 15 MW/km² variant proposed earlier in this section has no
+    basis and is dropped.
 * **The rest of the 8 GW is outside Belgian waters.** The government's April
   2026 plan names three routes to secure supply from 2035: the PEZ, repowering
   the eastern zone, and capacity "beyond Belgian territorial waters"
@@ -121,30 +131,41 @@ spatial plan 2026–2034 (in force 20 Mar 2026) adds no new wind zone:
 * **Repowering the eastern zone.**
   * C-Power's domain concession ends on 31 Dec 2034 (one extension possible),
     and decommissioning must be finished by mid-2039.
-  * Most of the zone's concessions were extended (grid-connection delays). The
-    2019–2020 farms run to about 2039–2045 (Norther up to 22 years,
-    Mermaid-Seastar and Northwester 2 up to 25).
-  * The stakeholder process favours a full "reset" of the zone before
-    repowering. So the gain comes in the 2040s, and in full only by about 2050.
-* **Beyond about 6.3–6.9 GW:** only from capacity abroad.
+  * Most of the zone's concessions were extended (grid-connection delays):
+    Norther up to 22 years, Mermaid-Seastar and Northwester 2 up to 25.
+  * In the study's preferred scenario (S3C, which needs concession terms
+    extended beyond the 30-year legal maximum), the farms are repowered in
+    stages: Belwind and Nobelwind 2037–39, C-Power and Norther 2040–42,
+    Seastar, Northwind and Rentel 2044–46, Mermaid and Northwester 2 2048–49.
+    The full 2 767 MW is therefore reached only around 2050.
+* **Beyond 6.27 GW:** only from capacity abroad.
 
-**Proposed per-horizon ceiling** for `BEVLG,offwind,p_nom_max` in
-`custom_potentials.csv` (a total including the existing fleet), instead of
-8 000 MW in every year. **Not yet implemented.**
+**Implemented 2026-12-17: per-horizon ceiling, upper estimate.** The target is
+`potential:BEVLG:offwind:p_nom_max` in `config/input_parameters_for_models.csv`,
+materialised with `build_common_parameters.py --write --all-scenarios` into
+`custom_potentials.csv` and the 17 scenario copies. The value is a total that
+includes the existing fleet.
 
 | year | 2025 | 2030 | 2035 | 2040 | 2045 | 2050 |
 |---|---:|---:|---:|---:|---:|---:|
-| now | 8 000 | 8 000 | 8 000 | 8 000 | 8 000 | 8 000 |
-| proposed | 2 262 | 2 262 | 4 362 | 5 800 | 6 000 | 6 300 |
-| upper variant (15 MW/km² repowering) | 2 262 | 2 262 | 4 362 | 5 800 | 6 300 | 6 900 |
+| before | 8 000 | 8 000 | 8 000 | 8 000 | 8 000 | 8 000 |
+| **now** | 8 000 | 8 000 | **4 362** | **5 800** | **6 000** | **6 267** |
+| basis | envelope pin | envelope pin | + PEZ I+II (HVAC) | + PEZ III | + repowered Belwind, Nobelwind, C-Power, Norther (46 % of the zone, half the gain) | 3 500 + 2 767 (study maximum) |
 
-* 2025 and 2030 are already pinned by the envelope (`min = max = 2 262`), so
-  only 2035 onwards changes anything.
-* The envelope floors (2040 min 4 362, 2050 min 5 800) stay compatible.
-* 8 000 then becomes a sensitivity: "with capacity abroad counted as Belgian".
-* Effect to expect: the three-region `scen_central` builds the full 8.0 GW in
-  2040, so a 5.8 GW ceiling removes 2.2 GW (about 9 TWh/a) in 2040 and 1.7 GW
-  in 2050 (proposed values), which other generation or imports must replace.
+* 2025 and 2030 stay at 8 000. The retimed envelopes pin them at 2 262 anyway.
+  `scen_base`, `scen_corrige` and `scen_suff` still carry a 2030 min of 5 800
+  (`agg_p_nom_minmax_{base,corrige}.csv`), which a 2 262 ceiling would make
+  infeasible.
+* The envelope floors stay compatible (2040 min 4 362, 2050 min 5 800).
+* 8 000 can come back as a sensitivity: "capacity abroad counted as Belgian".
+* Effect to expect (not yet run): the three-region `scen_central` built the full
+  8.0 GW in 2040 and 2050. The new ceiling removes 2.2 GW (about 9 TWh/a) in
+  2040 and 1.7 GW (about 7 TWh/a) in 2050, which other generation or imports
+  must replace.
+* The same write re-seeded the 15 Dec Brussels ground-PV cap
+  (`BEBRU,solar,p_nom_max,0` from 2030, hand-added to the central file) into
+  the scenario copies. It has no effect on three-region runs, which build no
+  Brussels ground PV.
 
 Sources:
 [Esbjerg declaration, May 2022](https://news.belgium.be/sites/default/files/news-items/attachments/2022-05/Declaration%20of%20Energy%20Ministers_18%20May%202022%5B36%5D.pdf) ·
@@ -155,6 +176,7 @@ Sources:
 [reGlobal on Elia's offshore grid and adequacy figures, Nov 2026](https://reglobal.org/belgiums-elia-building-next-gen-offshore-grid-infrastructure/) ·
 [Flows/SeaTalk, 20 Apr 2026](https://www.seatalk.be/techniek-innovatie/2026/04/20/belgie-zet-offshorewind-in-prinses-elisabeth-zone-opnieuw-in-beweging/) ·
 [FPS Economy, additional studies (repowering)](https://economie.fgov.be/nl/themas/energie/bronnen-en-dragers-van-energie/offshore/tenders/bijkomende-studies) ·
+[3E / DLA Piper for FPS Economy, Repowering the Eastern offshore wind zones (1 Mar 2024, PDF)](https://economie.fgov.be/sites/default/files/Files/Energy/North-Sea-Offshore-Wind-Repowering-Eastern-Wind-Zone.pdf) ·
 [decommissioning stakeholder report 2022–23 (VLIZ)](https://www.vliz.be/imisdocs/publications/391745.pdf) ·
 [FPS Economy, Belgian offshore wind (concession extensions)](https://economiepr.belgium.be/fr/themes/energie/sources-denergie/energies-renouvelables/exploitation-en-mer-du-nord/energie-eolienne-belge) ·
 [Norton Rose Fulbright, Global offshore wind: Belgium](https://www.nortonrosefulbright.com/en/knowledge/publications/816b71d7/global-offshore-wind-belgium) ·
