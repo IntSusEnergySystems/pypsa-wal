@@ -47,12 +47,12 @@ Against §4.4:
 |---|---|
 | Zones | `zbe` (current): 26. **11 Walloon** on the 150 kV feeding areas (Hainaut West, Mons–Soignies, Charleroi–Thuin, Brabant wallon, Namur, Dinant, Huy–Waremme, Liège, Verviers, North Ardenne, South Ardenne; the first three are HV-only), **14 Flemish** on the same principle (Antwerpen, Mechelen, Kempen, Limburg North and South, Leuven, Halle-Vilvoorde, Dendermonde–Aalst, Waasland, Gent–Eeklo, Kortrijk–Oudenaarde, Roeselare–Tielt, Coast, Westhoek; Leuven and the Westhoek HV-only), **Brussels as one node** attached to Halle-Vilvoorde. `z11` keeps Flanders by province. They replace the illustrative 6-zone table of §4.4. They are NUTS3 groups, not the constrained clustering of the L1 graph. |
 | Step 1, zone buses | done: zone buses carry `location` = region, so everything that groups by region is unchanged |
-| Step 2, sited assets | done for VRE (incl. brownfield, split with signed headroom), thermal and nuclear existing at the base year (by plant site), interconnectors (ALEGrO → Liège, Nemo and offshore → West-Vlaanderen). **Not done**: utility batteries and electrolysers stay on the hub |
+| Step 2, sited assets | done for VRE (incl. brownfield, split with signed headroom), thermal and nuclear existing at the base year (by plant site), interconnectors (ALEGrO → Liège, Nemo → the coast zone). Offshore wind: the existing zone on the coast zone; new fixed-bottom capacity on an offshore bus for the **Princess Elisabeth Island**, with a radial export link to the coast rated 2.1 GW from 2030 (HVAC part) and 3.5 GW from 2035 (third lot, assumed date); the rest of the 8 GW ceiling on the coast (log §14). **Not done**: utility batteries and electrolysers stay on the hub; Nautilus and TritonLink are not attached to the island |
 | Step 3, fixed loads by key | **not done**: industry is spread with the hub key. The JRC industry layer is not credible below province level |
 | Step 4, hub with share constraint | done: one hub per region, one key (households, services, agriculture) |
 | Step 5, inter-zone lines | done: aggregated JAO corridors, plus 20 fixed OSM 150/70 kV corridors (ratings assumed). **Not done**: derating to L1 transfer capacities (no L1) |
 | Transformers (§6.2) | done: one PyPSA `Transformer` per zone with both levels, extendable (20 k€/MVA), carried forward between horizons. The national supply cap is coded (`transformers.supply_cap_mva_per_year`) but has not been run |
-| Committed regime (§3) | internal corridors cost 10× until 2030 (a penalty, not a ban). Projects as 6 GW usable floors: the Boucle du Hainaut from 2035, and in zbe Ventilus from 2031 (a new Coast–Roeselare corridor, plus a floor on the existing Roeselare–Kortrijk one). Both act from the 2040 horizon |
+| Committed regime (§3) | internal corridors cost 10× until 2030 (a penalty, not a ban). Projects as 6 GW usable floors: the Boucle du Hainaut from 2033 (Elia: 2032–2033), and in zbe Ventilus from 2031 (a new Coast–Roeselare corridor, plus a floor on the existing Roeselare–Kortrijk one). Both act from the 2040 horizon |
 
 **Runs** (NIC6, 1 h, 2025–2050, each against `scen_central` solved with the same code):
 * `scen_central_zones` (5 Walloon zones, radial HV): full chain. LP +10 %, same chain
@@ -169,7 +169,16 @@ Roughly in order of value:
      of Flemish industrial electricity but gets 17.2 % of the hub.
 10. **Check the 5-zone run for the same loss dumping** (its Luxembourg zone), or
     retire it in favour of the 11-zone run.
-11. **Push / merge** branch `belgian-zones` (when asked).
+11. **Offshore** (log §14.4).
+    * Keep the 8 GW Belgian ceiling, or cap it at the 5.8 GW of the two
+      designated zones? zbe builds 1.5 GW beyond them in 2040 (the three-region
+      run 2.2 GW).
+    * Attach Nautilus or TritonLink to the island once the replacement of its
+      HVDC part is decided.
+    * The island and the new Boucle date do not change the current results, so
+      they were not re-run. The next zonal run re-plans the whole chain, because
+      `belgian_zones.py` changed.
+12. **Push / merge** branch `belgian-zones` (when asked).
 
 ### Decisions of §12, where they stand
 

@@ -148,16 +148,23 @@ ZONING = "z11"
 # Roles derived from the substations (zone of the named node).
 DC_LANDINGS = {"ALEGRO CONVERTOR STATION": "DE", "GEZELLE": "GB"}  # Nemo lands at Gezelle
 OFFSHORE_NODE = "STEVIN"
-# Boucle du Hainaut: new 380 kV Avelgem–Courcelles, 2032–33 in Elia's latest
-# plan, i.e. in the 2040 horizon of the 10-year chain (plan §3), floor 6 GW usable.
+# Boucle du Hainaut: new 380 kV Avelgem–Courcelles, about 85 km, 6 GW (Elia).
+# Elia targets 2032-2033 (May 2026). The Walloon government provisionally
+# adopted the corridor (plan de secteur revision) on 12 Oct 2026, a public
+# inquiry follows in early 2027, then the building permit. Taken from 2033, i.e.
+# the 2040 horizon of the 10-year chain (plan §3), floor 6 GW usable.
 # Ventilus: 380 kV Zeebrugge (Stevin) - Izegem - Avelgem, 82 km, 6 GW, in service
 # "in the course of 2029-2030" per Elia (project page; press release 30 Oct 2025,
 # permits still under consultation), so taken from 2031 = the 2040 horizon.
+# Late 2026: works start Sept 2026 / spring 2027; the permit of the underground
+# Zeebrugge-Brugge section is suspended by the Raad voor Vergunningsbetwistingen
+# (DBRC press release). Princess Elisabeth Island: see belgian_zones.py
+# DEFAULTS["offshore_hub"] (not a corridor of this file).
 # Izegem-Avelgem already exists at 380 kV in the JAO model: there Ventilus is a
 # floor on the existing corridor. Both ends in one zone (z5, z11: West-Vlaanderen)
 # -> nothing to add.
 CANDIDATES = [
-    dict(a="AVELGEM", b="COURCELLES", from_year=2035, floor_usable_mw=6000.0, length=85.0,
+    dict(a="AVELGEM", b="COURCELLES", from_year=2033, floor_usable_mw=6000.0, length=85.0,
          x_per_km=0.125, label="Boucle du Hainaut (Avelgem-Courcelles, 2 x 380 kV)"),
     dict(a="STEVIN", b="IZEGEM", from_year=2031, floor_usable_mw=6000.0, length=55.0,
          x_per_km=0.125, label="Ventilus (Stevin-Izegem, new 380 kV)"),

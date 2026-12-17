@@ -38,8 +38,9 @@ from the Vlaams-Brabant HV level through a link.
 Sited assets moved from R to the zones (``place_regional_assets``): VRE split
 per zone (existing capacity by the fleet key, potential by eligible area, zone
 weather when profiles are given), run-of-river by plant, offshore wind to the
-coastal zone, existing thermal, nuclear and PHS to their plant's zone, DC
-interconnectors to their landing zone. Names of moved (not split) assets are
+coastal zone (new vintages partly to the Princess Elisabeth Island hub, an
+offshore bus with a staged radial export link to the coast), existing thermal,
+nuclear and PHS to their plant's zone, DC interconnectors to their landing zone. Names of moved (not split) assets are
 kept, because the regional Walloon logic addresses them by name.
 
 Two phases, because that logic (potentials, nuclear, TIMES pins) runs on the
@@ -70,6 +71,7 @@ THERMAL = ("CCGT", "OCGT", "oil", "coal", "lignite")
 SEA_NEIGHBOURS = ("GB", "DK", "NO")
 HUB_CARRIER = "zone hub"
 HVLINK_CARRIER = "zone HV link"
+OFFSHORE_HUB_CARRIER = "offshore hub export"
 TRAFO_SUFFIX = " EHV-HV"
 FILE_KINDS = ("zones", "lines", "transformers", "keys", "plants", "hv_lines")
 
@@ -98,6 +100,31 @@ DEFAULTS = {
     # The coarse tangents gave these corridors no physical loss anyway. Border
     # ties keep their losses, as in the three-region model.
     "internal_losses": False,
+    # Princess Elisabeth Island (PEI), the AC hub of the Princess Elisabeth Zone
+    # (PEZ): 3.5 GW in three lots, 700 + 1 400 MW on the island's HVAC part (six
+    # 220 kV export cables to Gezelle, Brugge, i.e. the coast zone), 1 400 MW
+    # waiting for the replacement of the HVDC part that the government dropped
+    # in June 2025. One offshore bus, linked to the coast zone's EHV bus by a
+    # radial link whose rating follows `stages` (cumulative MW from that year,
+    # set exogenously, so not in the objective): 2030 for the HVAC part, 2035
+    # for the third lot. New fixed-bottom offshore vintages (`carriers`) go to
+    # the island up to min(zone_mw, rating of the horizon) in total; the rest of
+    # the regional potential (the 8 GW ceiling of custom_potentials.csv, beyond
+    # any designated Belgian zone) stays on the coast bus. The existing Belgian
+    # Offshore Zone (Modular Offshore Grid at Stevin) stays on the coast bus.
+    # Not at the island: Nautilus (BE-GB; the model's BE-GB growth sits on
+    # Nemo's landing at Gezelle through the NTC ceilings) and TritonLink (BE-DK,
+    # no such link in the model). Sources: run log §14.
+    "offshore_hub": {
+        "enable": True,
+        "name": "BEVLG PEI",
+        "region": "BEVLG",
+        "x": 2.4917,  # 51°30'36"N 2°29'30"E, 45 km off Ostend
+        "y": 51.5100,
+        "zone_mw": 3500.0,
+        "carriers": ["offwind-ac"],
+        "stages": {2030: 2100.0, 2035: 3500.0},
+    },
     "lines": {
         "max_extension": 20000.0,
         "committed_until": 2030,
@@ -231,6 +258,30 @@ def brussels_zone(data: ZoneData, cfg: dict) -> str | None:
     if zone not in data.zones.index:
         raise ValueError(f"walloon_zones.brussels.zone {zone!r} is not a zone of {cfg.get('zoning')}")
     return zone
+
+
+def offshore_hub(cfg: dict) -> dict | None:
+    """The `offshore_hub` block when enabled and its region is split, else None."""
+    hub = cfg.get("offshore_hub") or {}
+    if not hub.get("enable", False) or hub.get("region") not in cfg["regions"]:
+        return None
+    return hub
+
+
+def hub_export_mw(hub: dict, year: int) -> float:
+    """Export rating of the offshore hub in `year`: the last stage reached."""
+    stages = {int(k): float(v) for k, v in (hub.get("stages") or {}).items()}
+    return max([v for k, v in stages.items() if k <= int(year)], default=0.0)
+
+
+def coast_zone(data: ZoneData, region: str) -> str:
+    """The region's zone flagged `offshore` (Stevin), else its first EHV zone."""
+    zones = data.of(region)
+    if "offshore" in data.zones:
+        coast = data.zones.loc[zones][data.zones.loc[zones, "offshore"].astype(bool)].index
+        if len(coast):
+            return coast[0]
+    return [z for z in zones if data.has_ehv(z)][0]
 
 
 def annuity(rate: float, lifetime: float) -> float:
@@ -399,11 +450,12 @@ def add_zone_grid(n, data: ZoneData, cfg: dict, year: int, ntc_csv: str | None =
             build_year=0,
         )
 
+    _add_offshore_hub(n, data, cfg, year)
     _replace_lines(n, data, cfg, year)
     if cfg.get("hv_lines", True) and data.hv_lines is not None:
         _add_hv_lines(n, data, cfg)
 
-    _fill_custom(n, "Link", n.links.index[n.links.carrier.isin([HUB_CARRIER, HVLINK_CARRIER])])
+    _fill_custom(n, "Link", n.links.index[n.links.carrier.isin([HUB_CARRIER, HVLINK_CARRIER, OFFSHORE_HUB_CARRIER])])
     _fill_custom(n, "Line", n.lines.index[n.lines.index.str.startswith(("BEZ ", "BEZHV "))])
     _fill_custom(n, "Transformer", n.transformers.index[n.transformers.index.str.endswith(TRAFO_SUFFIX)])
     _fill_custom(n, "Bus", n.buses.index[n.buses.location.isin(regions) & (n.buses.index != n.buses.location)])
@@ -421,6 +473,66 @@ def add_zone_grid(n, data: ZoneData, cfg: dict, year: int, ntc_csv: str | None =
         n.lines.index.str.startswith("BEZHV ").sum(),
         n.transformers.index.str.endswith(TRAFO_SUFFIX).sum(),
     )
+
+
+def _add_offshore_hub(n, data: ZoneData, cfg: dict, year: int) -> None:
+    """Offshore hub bus (every horizon, so carried vintages find it) and its
+    radial export link to the coast zone, rated for `year` (0 before the first
+    stage). Lifetime inf: add_brownfield does not carry it, each horizon re-adds it."""
+    hub = offshore_hub(cfg)
+    if hub is None:
+        return
+    name, region = hub["name"], hub["region"]
+    land = data.ehv_bus(coast_zone(data, region))
+    country = n.buses.at[region, "country"] if "country" in n.buses else "BE"
+    n.add("Bus", name, x=float(hub["x"]), y=float(hub["y"]), carrier="AC", v_nom=220.0,
+          country=country, location=region, unit="MW")
+    _ensure_carrier(n, OFFSHORE_HUB_CARRIER)
+    p = hub_export_mw(hub, year)
+    n.add("Link", f"{name} export", bus0=name, bus1=land, carrier=OFFSHORE_HUB_CARRIER, p_nom=p,
+          p_min_pu=-1.0, efficiency=1.0, lifetime=np.inf, build_year=0)
+    logger.info("Offshore hub %s -> %s: export %.0f MW in %s.", name, land, p, year)
+
+
+def _split_offshore_hub(n, cfg: dict, region: str, year: int, names) -> None:
+    """Move the hub's share of the new offshore vintages from the coast bus to the hub.
+
+    The regional `p_nom_max` R of a new vintage is a total: the solve's land-use
+    constraint subtracts the existing vintages with the same name prefix. The hub
+    copy gets the prefix of the hub bus, total E_hub + h with
+    h = clip(min(zone_mw, export) - E_hub, 0, R - E_coast - E_hub); the coast
+    vintage keeps R - (E_hub + h), so the two headrooms sum to the regional one.
+    """
+    hub = offshore_hub(cfg)
+    if hub is None or hub["region"] != region or hub["name"] not in n.buses.index:
+        return
+    cap = min(float(hub["zone_mw"]), hub_export_mw(hub, year))
+    if cap <= 0:
+        return
+    gens = n.generators
+    for carrier in hub.get("carriers", ["offwind-ac"]):
+        new = [g for g in names if gens.at[g, "carrier"] == carrier and gens.at[g, "p_nom_extendable"]]
+        if not new:
+            continue
+        fixed = gens[(gens.carrier == carrier) & ~gens.p_nom_extendable]
+        e_hub = fixed.loc[fixed.bus == hub["name"], "p_nom"].sum()
+        e_coast = fixed.loc[fixed.bus == gens.at[new[0], "bus"], "p_nom"].sum()
+        for g in new:
+            r = float(gens.at[g, "p_nom_max"])
+            room = r - e_coast - e_hub if np.isfinite(r) else np.inf
+            h = float(np.clip(cap - e_hub, 0.0, max(room, 0.0)))
+            if h <= 0:
+                continue
+            rows = pd.DataFrame(index=[hub["name"] + g[len(region):]])
+            rows["bus"] = hub["name"]
+            rows["p_nom"] = 0.0
+            rows["p_nom_min"] = 0.0
+            rows["p_nom_max"] = e_hub + h
+            _clone(n, "Generator", g, rows)
+            if np.isfinite(r):
+                n.generators.loc[g, "p_nom_max"] = r - (e_hub + h)
+            logger.info("%s: %.0f MW of headroom on %s (cap %.0f MW, existing there %.0f MW).",
+                        g, h, hub["name"], cap, e_hub)
 
 
 def _replace_lines(n, data: ZoneData, cfg: dict, year: int) -> None:
@@ -748,8 +860,8 @@ def place_regional_assets(n, data: ZoneData, cfg: dict, year: int, grouping_year
 
         off = n.generators.index[(n.generators.bus == region) & n.generators.carrier.isin(OFFSHORE)]
         if len(off):
-            coast = data.zones.loc[zones][data.zones.loc[zones, "offshore"].astype(bool)].index if "offshore" in data.zones else []
-            n.generators.loc[off, "bus"] = data.ehv_bus(coast[0] if len(coast) else ehv_zones[0])
+            n.generators.loc[off, "bus"] = data.ehv_bus(coast_zone(data, region))
+            _split_offshore_hub(n, cfg, region, year, off)
 
         for su in n.storage_units.index[n.storage_units.bus == region]:
             s = _plant_zone_shares(data, region, n.storage_units.at[su, "carrier"])

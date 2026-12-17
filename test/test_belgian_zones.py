@@ -203,10 +203,12 @@ def test_transformer_capacity_carried_forward():
     assert np.allclose(n2.transformers.loc[common, "s_nom_min"], n_p.transformers.loc[common, "s_nom_opt"])
 
 
-def test_boucle_candidate_from_2035():
-    n30, _, _ = split_network(year=2030, grouping_years=None)
+def test_boucle_candidate_from_2033():
+    """Elia targets 2032-33: in from 2033, i.e. absent in 2030, at its floor in 2040."""
+    n30, data, _ = split_network(year=2030, grouping_years=None)
     n40, _, _ = split_network(year=2040, grouping_years=None)
     name = "BEZ BEVLG_WVL-BEWAL_CHA"
+    assert int(data.lines.at[name, "from_year"]) == 2033
     assert name not in n30.lines.index
     assert np.isclose(n40.lines.at[name, "s_nom_min"] * n40.lines.at[name, "s_max_pu"], 6000.0)
 
@@ -278,7 +280,7 @@ def test_zone_grid_lossless_border_ties_lossy():
 def test_zbe_brussels_and_boucle():
     """zbe: Brussels hangs on Halle-Vilvoorde (zones.csv `attach`), its OSM
     corridors are not used, and the Boucle du Hainaut joins Avelgem's zone
-    (Kortrijk) to Courcelles' (Charleroi) from 2035."""
+    (Kortrijk) to Courcelles' (Charleroi) from 2033."""
     n, data, cfg = split_network({"zoning": "zbe"}, year=2040, grouping_years=None)
     assert bz.brussels_zone(data, cfg) == "BEVLG_HVV"
     bru = n.links[n.links.bus0 == "BEBRU"]
@@ -305,3 +307,65 @@ def test_zbe_ventilus_from_2031():
     assert np.isclose(n30.lines.at[old, "s_nom_min"], data.lines.at[old, "s_nom"])
     for name in (new, old):
         assert np.isclose(n40.lines.at[name, "s_nom_min"] * n40.lines.at[name, "s_max_pu"], 6000.0), name
+
+
+def offshore_split(zoning: str, year: int, hub_existing: float = 0.0, extra: dict | None = None):
+    """Toy network with a new regional offshore vintage (8 GW total potential,
+    the custom_potentials ceiling) and, optionally, a vintage already on the hub."""
+    cfg = bz.zones_config({"walloon_zones": {"enable": True, "zoning": zoning, **(extra or {})}})
+    data = bz.load_zone_data(bz.zone_files(None, cfg))
+    n = toy_network()
+    p = pd.Series(0.4, index=n.snapshots)
+    n.add("Generator", f"BEVLG 0 offwind-ac-{year}", bus="BEVLG", carrier="offwind-ac", p_nom_extendable=True,
+          p_nom_max=8000.0, p_max_pu=p, build_year=year, lifetime=30, capital_cost=3e5)
+    bz.add_zone_grid(n, data, cfg, year, ntc_csv=f"data/walloon/ntc_{year}.csv")
+    if hub_existing:
+        n.add("Generator", "BEVLG PEI 0 offwind-ac-2030", bus="BEVLG PEI", carrier="offwind-ac",
+              p_nom=hub_existing, build_year=2030, lifetime=30)
+    bz.place_regional_assets(n, data, cfg, year, grouping_years=None)
+    return n, data, cfg
+
+
+@pytest.mark.parametrize("zoning", ZONINGS)
+def test_offshore_hub_export_stages(zoning):
+    """Princess Elisabeth Island: an offshore bus in every horizon, its export
+    link to the coast zone at 0 / 2.1 / 3.5 GW in 2025 / 2030 / 2040."""
+    for year, rating in ((2025, 0.0), (2030, 2100.0), (2040, 3500.0)):
+        n, *_ = offshore_split(zoning, year)
+        assert "BEVLG PEI" in n.buses.index and n.buses.at["BEVLG PEI", "location"] == "BEVLG"
+        link = n.links.loc["BEVLG PEI export"]
+        assert (link.bus0, link.bus1) == ("BEVLG PEI", COAST[zoning])
+        assert np.isclose(link.p_nom, rating) and not link.p_nom_extendable and link.p_min_pu == -1.0
+    hub = bz.zones_config({})["offshore_hub"]
+    assert bz.hub_export_mw(hub, 2034) == 2100.0 and bz.hub_export_mw(hub, 2035) == 3500.0
+
+
+def test_offshore_hub_takes_new_vintages_up_to_its_rating():
+    """New fixed-bottom vintages go to the island up to min(zone, export rating);
+    the coast keeps the rest; the two headrooms sum to the regional one; the
+    existing Belgian Offshore Zone stays on the coast."""
+    coast = COAST["zbe"]
+    n, *_ = offshore_split("zbe", 2025)
+    assert not (n.generators.bus == "BEVLG PEI").any()
+    assert n.generators.at["BEVLG 0 offwind-ac-2025", "bus"] == coast
+    for year, on_hub in ((2030, 2100.0), (2040, 3500.0)):
+        n, *_ = offshore_split("zbe", year)
+        g_hub, g_coast = f"BEVLG PEI 0 offwind-ac-{year}", f"BEVLG 0 offwind-ac-{year}"
+        assert n.generators.at[g_hub, "bus"] == "BEVLG PEI" and n.generators.at[g_coast, "bus"] == coast
+        assert np.isclose(n.generators.at[g_hub, "p_nom_max"], on_hub)
+        assert np.isclose(n.generators.at[g_coast, "p_nom_max"], 8000.0 - on_hub)
+        assert n.generators_t.p_max_pu[g_hub].equals(n.generators_t.p_max_pu[g_coast].rename(g_hub))
+    # 2.1 GW built on the island in 2030 and carried to 2040: totals per name
+    # prefix, as the solve's land-use constraint subtracts existing vintages
+    n, *_ = offshore_split("zbe", 2040, hub_existing=2100.0)
+    g_hub, g_coast = "BEVLG PEI 0 offwind-ac-2040", "BEVLG 0 offwind-ac-2040"
+    assert np.isclose(n.generators.at[g_hub, "p_nom_max"], 3500.0)  # headroom 1 400
+    assert np.isclose(n.generators.at[g_coast, "p_nom_max"], 4500.0)  # headroom 4 500 - 2 262
+    room = (3500.0 - 2100.0) + (4500.0 - 2262.0)
+    assert np.isclose(room, 8000.0 - 2262.0 - 2100.0)
+
+
+def test_offshore_hub_can_be_disabled():
+    n, *_ = offshore_split("zbe", 2040, extra={"offshore_hub": {"enable": False}})
+    assert "BEVLG PEI" not in n.buses.index and "BEVLG PEI export" not in n.links.index
+    assert np.isclose(n.generators.at["BEVLG 0 offwind-ac-2040", "p_nom_max"], 8000.0)

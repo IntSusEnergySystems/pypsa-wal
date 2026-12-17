@@ -369,6 +369,12 @@ walloon_zones:
   # wherever the zone grid prices a node negative (belgian_zones.DEFAULTS).
   # Border ties keep their losses.
   internal_losses: false
+  # Princess Elisabeth Island: offshore bus whose radial export link to the
+  # coast zone is rated by `stages` (2.1 GW from 2030, 3.5 GW from 2035); new
+  # offwind-ac vintages there up to that rating. Defaults (coordinates, zone
+  # size, stages) and sources: belgian_zones.DEFAULTS["offshore_hub"].
+  offshore_hub:
+    enable: true
   lines:
     # Committed-grid horizons (plan §3): internal zone lines cost
     # `committed_cost_factor` x, so they are built only where the committed

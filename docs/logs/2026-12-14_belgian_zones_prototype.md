@@ -951,3 +951,116 @@ number of iterations (203 vs 187). Peak memory is unchanged.
 
 **Status.** `scen_central_zbe` (with Ventilus) is now the Belgium-wide reference
 zonal run.
+
+## 14. Offshore representation, Princess Elisabeth Island, Boucle du Hainaut (17 Dec 2026)
+
+### 14.1 How offshore wind was represented (both zbe chains)
+
+Checked on the solved zbe networks (2030, 2040, 2050) on NIC6.
+* **No offshore bus.** All Belgian offshore wind sits on the coast zone's EHV bus
+  (Brugge–Oostende, which holds Stevin and Gezelle). PyPSA-Eur's offshore cost
+  includes the connection to shore, so there was no separate export limit.
+  * The existing Belgian Offshore Zone (2.27 GW, vintages 2010–2025) is
+    connected at Stevin through the Modular Offshore Grid, so its place is right.
+  * Nemo (BE–GB) lands at Gezelle, also right. Under the NTC ceilings its
+    capacity grows from 1.0 GW (2030) to 2.4 GW (2040) and 3.8 GW (2050). That
+    growth stands in for Nautilus and later BE–GB links, at the coast rather
+    than at the island.
+  * There is no BE–DK link (TritonLink).
+* **Potential.** `p_nom_max` is 8 GW (`custom_potentials.csv`, a "long-run
+  technical ceiling"). The envelope (`agg_p_nom_minmax_demande_haute.csv`)
+  pins 2025 and 2030 at 2 262 MW, and sets minima of 4 362 MW in 2040 (Princess
+  Elisabeth Zone lots I and II) and 5 800 MW in 2050 (the full zone), with no
+  maximum.
+  * zbe builds 5.26 GW of new capacity in 2040, for 7.33 GW in total (the
+    three-region run builds 8.0 GW). That is 1.5–2.2 GW more than the two
+    designated zones can hold (2.26 + 3.5 GW). The excess has no designated area
+    in Belgian waters. The model connects it like a coastal farm, at the generic
+    connection cost.
+  * `offwind-float` also has 8 GW of Belgian potential. It is never built
+    (fixed-bottom water, 20–40 m), so it does no harm.
+* **What was missing:** the island itself, its export limit (2.1 GW over AC
+  until the third lot is connected) and its possible role as a hybrid
+  interconnector node.
+
+### 14.2 What the public sources say
+
+Details and links: `data/walloon/grid_be/SOURCES.md`, "Grid projects and the
+offshore hub". Several elia.be pages refuse scripted requests, so these facts
+come from search results and the press.
+* **Princess Elisabeth Island.**
+  * The zone holds 3.5 GW in three lots: 700 + 1 400 + 1 400 MW.
+  * The HVAC part connects the first two lots (about 2.1 GW). It uses six
+    220 kV export cables (2 × 165 km) that land at Blankenberge/Zeebrugge and
+    run to Gezelle, which is in the coast zone. Cable laying starts in January
+    2027, and the electrical installation on the island runs 2029–2031.
+  * The government dropped the HVDC part in June 2025. The third lot waits for
+    a cheaper replacement concept (Elia with CREG), which includes a second
+    BE–UK link, possibly a point-to-point Nautilus. No date has been announced.
+  * The first 700 MW tender was scrapped in July 2025. Its new framework was
+    approved in July 2026.
+* **Boucle du Hainaut.**
+  * 380 kV, 6 GW, about 85 km between Avelgem and Courcelles.
+  * Elia targets 2032–2033 (May 2026). Its first target was 2029–2030.
+  * The Walloon government provisionally adopted the corridor (plan de secteur
+    revision) on 12 Oct 2026. A public inquiry follows in early 2027, final
+    adoption at the end of 2027, then the building permit.
+* **Ventilus.**
+  * Works start in September 2026 or spring 2027.
+  * The permit of the underground Zeebrugge–Brugge section is suspended by the
+    Raad voor Vergunningsbetwistingen.
+  * From 2031 is kept (2040 horizon).
+* **Nautilus** is no longer a hybrid project at the island. **TritonLink**
+  (BE–DK, hybrid) is aimed at 2036 and is on the EU list of projects of mutual
+  interest.
+
+### 14.3 Model changes
+
+* **Offshore hub** (`belgian_zones.DEFAULTS["offshore_hub"]`, on by default):
+  * Bus `BEVLG PEI` (220 kV, 51.51 N, 2.49 E, location `BEVLG`), present in
+    every horizon so carried vintages always find it.
+  * Radial link `BEVLG PEI export` to the coast zone's EHV bus, both
+    directions. It is rated 0 before 2030, **2 100 MW from 2030** (HVAC part),
+    and **3 500 MW from 2035** (third lot; this year is an assumption).
+  * Like the hub links, the export link is re-added in each horizon
+    (lifetime inf) and is not in the objective.
+* **Placement of offshore vintages:**
+  * New `offwind-ac` vintages go to the island up to min(3 500 MW, the export
+    rating of the horizon) in total, under the prefix `BEVLG PEI 0`. The coast
+    vintage keeps the rest of the regional `p_nom_max`.
+  * The solve's land-use constraint subtracts existing vintages per name
+    prefix, so the two totals are set so that the coast and island headrooms
+    sum to the regional one.
+  * Existing vintages (Belgian Offshore Zone) and `offwind-float` stay on the
+    coast.
+* **Not at the island:**
+  * Nautilus: BE–GB growth stays on Nemo's landing.
+  * TritonLink: no BE–DK link in the network.
+* **Boucle du Hainaut from 2033** (was 2035), in the builder's `CANDIDATES` and
+  in the three `zone_lines.csv`. It still first counts in the 2040 horizon.
+* **Tests:** `test_boucle_candidate_from_2033`;
+  `test_offshore_hub_export_stages` (z11 and zbe: 0 / 2 100 / 3 500 MW in
+  2025 / 2030 / 2040, landing on the coast zone);
+  `test_offshore_hub_takes_new_vintages_up_to_its_rating` (including a
+  2.1 GW island vintage carried from 2030 to 2040);
+  `test_offshore_hub_can_be_disabled`. 25 tests pass.
+
+**Effect on the zbe results.** None expected, so the chain was not re-run.
+* In 2030 the envelope pins Belgian offshore at the standing 2 262 MW, so
+  nothing new is built and the island is idle.
+* From 2040 the export rating equals the zone's 3.5 GW, so the link cannot bind.
+  The coast keeps the rest of the 8 GW headroom, as before.
+* The 2.1 GW stage would bind only in a horizon between 2030 and 2034 that
+  builds more than 2.1 GW of new offshore. That would need a 5-year chain
+  (2035) or a 2030 envelope that is not pinned.
+* `belgian_zones.py` is an input of every chain step, so the next zbe or z11
+  run re-plans the whole chain.
+
+### 14.4 Open
+
+* **Ceiling beyond the Princess Elisabeth Zone.** Keep the 8 GW ceiling, or cap
+  Belgian offshore at the 5.8 GW of the two designated zones? With the ceiling,
+  the 2040 zbe run puts 1.5 GW beyond the zone on the coast bus (2.2 GW in the
+  three-region run). This is a scenario choice.
+* **Island as an interconnector node:** attach Nautilus or TritonLink once the
+  replacement concept is decided.
