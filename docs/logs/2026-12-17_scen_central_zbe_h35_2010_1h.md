@@ -109,7 +109,8 @@ the solver values (bn EUR/a, all six countries):
   gas −3, coal −3).
 * The same 2030 peak is in every chain, including the three-region `scen_central` (374 → 262 bn from
   2030 to 2040).
-* There is also a fixed "gas" item of 14.3 bn of new investment in every horizon, not identified yet.
+* There is also a constant "gas" item of 14.3 bn of new investment in every horizon. It is the
+  existing underground gas storage, charged again as if it were new each horizon (§10, item 4).
 
 Result folders (NIC6): `pypsa-wal-zones/results/walloon/scen_central_zbe_h35/`. After the automatic
 landing, they are also in `pypsa-wal-zones-land/results/walloon/scen_central_zbe_h35/`, with the report in
@@ -167,7 +168,34 @@ To be reviewed together before the next run (user, 17 Dec 2026). Item 1 is alrea
    10x `committed_cost_factor`, a deterrent, and `make_summary` books it as real annuities. Flemish line
    capex reads 345 / 439 M EUR in 2025 / 2030 against 120 M EUR in 2040 (seen on `scen_central_zbe`).
    Either report lines at their base cost, or move the deterrent out of `capital_cost`.
-4. **Identify the 14.3 bn EUR/a "gas" item** that appears as new investment in every horizon (§7).
+4. **Existing gas storage is charged as new in every horizon (14.33 bn EUR/a).** Identified on the
+   2030 and 2035 networks (`p2h-zones/gas_capex.py`).
+   * **Where it is.** All of the 14.33 bn is on the `<country> gas Store` stores:
+
+     | Store | Working gas (TWh) | bn EUR/a |
+     |---|---|---|
+     | DE | 320 | 7.66 |
+     | FR | 116 | 2.78 |
+     | NL | 104 | 2.48 |
+     | GB | 51 | 1.21 |
+     | BEVLG (Loenhout) | 8.2 | 0.20 |
+     | LU + BEBRU | 0.1 (built by the model) | small |
+
+   * **Why it repeats.** `prepare_sector_network` (upstream PyPSA-Eur logic) creates each store
+     extendable from `e_nom = 0`, with the existing working gas as `e_nom_min`, at the "gas storage"
+     cost: 297 EUR/MWh over 100 years, i.e. 23.92 EUR/MWh/a. PyPSA charges the whole forced floor; only
+     a preset `e_nom` would be subtracted as `objective_constant`. The store has an infinite lifetime,
+     so `add_brownfield` drops it and every horizon re-creates and re-pays it. Fossil gas generators
+     have no capital cost.
+   * **Already known.** `docs/gas-storage-20260829.md` notes the "greenfield annuity against stores
+     built decades ago" as a caveat.
+   * **Consequence.** Decisions and dispatch are not affected: the floor is a constant, and expansion
+     beyond it is priced the same either way. But every objective, and every system-cost figure built
+     from the new investment, is 14.3 bn too high. Belgium carries 0.2 bn for Loenhout.
+   * **Fix to decide.** Set `e_nom = e_nom_min` for the existing floors, so only an expansion enters the
+     objective. That removes 14.3 bn from every horizon's objective and changes no decision. The
+     all-asset cost tables (`make_summary`) would still value the existing storage at replacement cost,
+     as they do every existing asset.
 5. **Sankey electricity imbalances** of +8 to +16 TWh at the Belgian nodes. They were already in the
    three-region reports, so they are not caused by the zones. pypsa2html warns about them; not
    investigated yet.
