@@ -1073,6 +1073,8 @@ come from search results and the press.
 
 ## 15. Belgium-wide run with a 2035 horizon (`scen_central_zbe_h35`, 17 Dec 2026)
 
+Run log: `docs/logs/2026-12-17_scen_central_zbe_h35_2010_1h.md`.
+
 **Grid.** 2025, 2030, 2035, 2040, 2050: 2035 is added and 2045 left out.
 PyPSA-Eur's myopic chain takes any increasing list; each horizon's brownfield
 is the previous one.
@@ -1216,5 +1218,7 @@ only. Details and sources: `docs/nuclear-alignment-20260816.md` §8.
   * the 2030 objective drops by about 27 bn;
   * from 2040, France's fleet can shrink to its 2045/2050 plan (the old ratchet held it at about 59.8 GW);
   * Sizewell B (2040) and Borssele (2035) are extended rather than rebuilt.
-* **Not in any solved run yet**: the 2035 chain running now (§15) has the old representation.
+* **Not in any solved run yet**: the 2035 chain running now (§15) has the old representation. The
+  run log `2026-12-17_scen_central_zbe_h35_2010_1h.md` §10 lists this and the other corrections, to
+  be reviewed together before the next run.
 * Open: the NL 2040 corridor (2.1 GW of new units) is optimistic against the latest timelines.
