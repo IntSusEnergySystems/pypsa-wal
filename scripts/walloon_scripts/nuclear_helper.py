@@ -350,3 +350,96 @@ def restart_retired_nuclear(n, planning_horizon, planning_horizons, costs, plant
             capital_cost, lifetime,
         )
     return added
+
+
+def lto_options(config: dict | None) -> dict:
+    """``electricity.nuclear_lto`` when enabled, else ``{}``."""
+    opts = ((config or {}).get("electricity") or {}).get("nuclear_lto") or {}
+    return opts if opts.get("enable") else {}
+
+
+def _held(by_year: dict, year: int) -> float | None:
+    """Value of the latest key <= ``year`` (held between keys), ``None`` before the first."""
+    keys = sorted(int(k) for k in by_year)
+    past = [k for k in keys if k <= int(year)]
+    if not past:
+        return None
+    value = by_year.get(past[-1], by_year.get(str(past[-1])))
+    return None if value is None else float(value)
+
+
+def add_nuclear_lto(n, planning_horizon, costs, options: dict) -> list:
+    """Long-term operation of the existing fleet of a node, at life-extension cost.
+
+    Without it, a reactor of the plant data retires at its data lifetime (38 to
+    41 years for the French fleet) and a national-plan floor on ``nuclear-all``
+    can only be met on the ``<node> nuclear-2025`` new-build link: in 2030 the
+    model rebuilt ~50 GW_e of French reactors at EPR cost and with a new-build
+    lifetime (17 Dec 2026, 45 bn EUR/a of the 2030 objective), although no EPR2
+    is expected before 2038 and the plans keep the existing fleet running.
+
+    For each node of ``options["fleet_mw_e"]`` (MW_e of the existing fleet the
+    plans keep in service, per year, held between years; it counts the reactors
+    the plant data carries as existing, e.g. Hinkley Point C, but never the
+    ``<node> nuclear-2025`` new-build link), this adds one
+    extendable ``nuclear`` link ``<node> nuclear LTO-<year>`` sized to what the
+    standing vintages and earlier LTO tranches no longer cover:
+
+        p_nom_max x eff = fleet_mw_e(year) - sum(p_nom x eff of the fixed nuclear links at node)
+
+    priced with the cost row ``options["cost_key"]`` (default ``nuclear retrofit``,
+    the Tihange 3 extension: capital cost and lifetime). When a tranche's lifetime
+    runs out, the next horizon offers the renewal again, against the fleet of that
+    year, so a fleet that shrinks in the plans can shrink in the model. The
+    ``nuclear-all`` corridor still decides how much is kept; new build beyond the
+    existing fleet stays on the new-build link, opened per horizon by
+    ``extendable_nuclear_links``. Carrier ``nuclear``, so the corridor, the
+    must-run bounds and the reports treat it like any reactor.
+
+    Returns the names of the links added.
+    """
+    added = []
+    fleets = (options or {}).get("fleet_mw_e") or {}
+    cost_key = (options or {}).get("cost_key", "nuclear retrofit")
+    lifetime = float(costs.at[cost_key, "lifetime"])
+    capital_cost = float(costs.at[cost_key, "capital_cost"])
+    for node, by_year in fleets.items():
+        target = _held(by_year or {}, planning_horizon)
+        if target is None:
+            continue
+        nuclear = n.links.loc[(n.links.carrier == "nuclear") & (n.links.bus1 == node)]
+        if nuclear.empty:
+            logger.warning("Nuclear LTO at %s: no nuclear link to copy from; skipped.", node)
+            continue
+        seed = f"{node} nuclear-2025"
+        # The new-build link is not part of the existing fleet, built or not:
+        # counting it would let an EPR displace the life extension it adds to.
+        standing = nuclear.loc[~nuclear.p_nom_extendable.astype(bool) & (nuclear.index != seed)]
+        standing_e = float((standing.p_nom * standing.efficiency).sum())
+        room_e = max(target - standing_e, 0.0)
+        template = nuclear.loc[seed] if seed in nuclear.index else nuclear.iloc[-1]
+        efficiency = float(template["efficiency"])
+        name = f"{node} nuclear LTO-{int(planning_horizon)}"
+        if room_e <= 0.0 or name in n.links.index:
+            logger.info("Nuclear LTO at %s in %s: fleet %.0f MW_e already standing (%.0f MW_e).",
+                        node, planning_horizon, target, standing_e)
+            continue
+        attrs = template.dropna().to_dict()
+        attrs.update(
+            p_nom=0.0,
+            p_nom_min=0.0,
+            p_nom_opt=0.0,
+            p_nom_max=room_e / efficiency,
+            p_nom_extendable=True,
+            build_year=int(planning_horizon),
+            lifetime=lifetime,
+            capital_cost=capital_cost * efficiency,
+        )
+        n.add("Link", name=name, **attrs)
+        added.append(name)
+        logger.info(
+            "Nuclear LTO at %s in %s: up to %.0f MW_e (fleet %.0f - standing %.0f), %s cost "
+            "(%.0f EUR/MW_e/a, %.0f years).",
+            node, planning_horizon, room_e, target, standing_e, cost_key, capital_cost, lifetime,
+        )
+    return added

@@ -181,6 +181,38 @@ electricity:
   # The renewal at the end of those 10 years is the ordinary retrofit. How much
   # is built is set by the BEWAL `nuclear-all` rows of the scenario's
   # agg_p_nom_minmax file. scripts/walloon_scripts/nuclear_helper.py.
+  # Long-term operation (LTO) of the existing foreign fleets, 17 Dec 2026.
+  # The plant data retires the French reactors at 38-41 years, so the
+  # national-plan floor of 62.9 GW was met in 2030 by REBUILDING ~50 GW_e on the
+  # new-build link, at EPR cost and with a new-build lifetime (45 bn EUR/a of
+  # the 2030 objective). The plans keep the fleet running instead (PPE3: no
+  # closure; ASN/ASNR VD4 generic decisions, 900 MW 2021 and 1300 MW 2025-DC-016,
+  # allow 10 years beyond the 4th review; draft ASNR opinion on > 60 years, Oct
+  # 2026). add_brownfield (nuclear_helper.add_nuclear_lto) offers per node an
+  # extendable `<node> nuclear LTO-<year>` link up to fleet_mw_e minus the
+  # standing vintages, at the `nuclear retrofit` cost row (1 200 EUR/kW_e +
+  # 183 EUR/kW_e/a, 10 years, the cabinet-agreed Tihange 3 extension; the Cour
+  # des comptes puts the French Grand carenage at 100.8 bn EUR for 2014-2035,
+  # ~1 640 EUR/kW_e, the same order). The nuclear-all corridors still set the
+  # totals; fleet_mw_e only bounds how much of them is life extension.
+  # fleet_mw_e = MW_e of the EXISTING fleet the plans keep (held between years),
+  # counting what the plant data carries as existing, never the new-build link:
+  #   FR  62.9 GW (57 units incl. Flamanville 3) to 2040; RTE median path ~48 GW
+  #       in 2045 and ~40 GW in 2050 as the 900 MW units pass 60 years
+  #       (input_parameters_for_models.csv, agg:FR:nuclear-all notes).
+  #   GB  Sizewell B 1.25 GW to 2055 (CfD heads of terms, gov.uk 08/07/2026)
+  #       + Hinkley Point C as the plant data carries it (3.44 GW); the AGRs
+  #       close by March 2030 (EDF).
+  #   NL  Borssele 0.485 GW beyond its 2033 licence (Kernenergiewet amendment,
+  #       cabinet letter 17/10/2025; operation to ~2054 proposed, not final).
+  nuclear_lto:
+    enable: true
+    cost_key: nuclear retrofit
+    fleet_mw_e:
+      FR: {2030: 62900, 2045: 48000, 2050: 40000}
+      GB: {2030: 4690}
+      NL: {2030: 485}
+
   nuclear_restart:
     enable: false
     plants:
@@ -244,9 +276,13 @@ electricity:
     - "offwind-float"
     - OCGT
     - CCGT
+    # New build (`<node> nuclear-2025`, new-nuclear cost). France only from 2040:
+    # no EPR2 before 2038 (Penly 1-2, then Gravelines 1-2 2039-41, Bugey 1-2
+    # 2041-44); its existing fleet is kept by `nuclear_lto` below, not rebuilt.
+    # 2025 keeps FR so the base year is unchanged (its corridor is a cap only).
     extendable_nuclear_links:
       2025: [FR, GB, NL, LU]
-      2030: [FR, GB, NL, LU]
+      2030: [GB, NL, LU]
       2040: [BEWAL, BEBRU, BEVLG, FR, GB, NL, LU]
       2050: [BEWAL, BEBRU, BEVLG, FR, GB, NL, LU]
 

@@ -499,3 +499,86 @@ capacity. This also means the change is cheap to make and safe to make late.
 [UxC — Nuclear Fuel Price Indicators](https://www.uxc.com/p/price) ·
 [MESSAGEix-GLOBIOM — nuclear resources](https://docs.messageix.org/projects/models/en/stable/global/energy/resource/nuclear.html) ·
 [IAMC documentation — Uranium and other fissile resources, MESSAGE-GLOBIOM](https://www.iamcdocumentation.eu/index.php/Uranium_and_other_fissile_resources_-_MESSAGE-GLOBIOM)
+
+## 8. Neighbouring fleets: life extension instead of rebuild (17 Dec 2026)
+
+### 8.1 What was wrong
+
+The objective of the 2030 horizon (374.8 bn EUR/a, all six countries) was 125 bn above 2035's.
+Splitting it (`pypsa-wal-data/tmp/zones_test/p2h/objective_split.py`): 150.5 bn of new-build annuities,
+of which **45.1 bn on `FR nuclear-2025`, built at 152.8 GW_th = 49.8 GW_e** in 2030.
+
+* The plant data retires the French reactors at 38-41 years (`fill_lifetime: nuclear: 40` and
+  powerplantmatching dates). The model's own French fleet is 13.1 GW_e in 2030.
+* The national-plan corridor `agg:FR:nuclear-all` pins 62.9 GW from 2030.
+* The only way to meet it was the new-build link: about 50 GW_e of "new EPRs" by 2030, priced at
+  9 500 EUR/kW_e with a 50-60-year lifetime. Its notes called it "a proxy for long-term operation".
+* The capacity was right, but the cost, the lifetime and the label were wrong. The rebuilt fleet
+  also could not shrink later (the "ratchet" of the 2045/2050 notes).
+
+Smaller cases of the same problem:
+
+* GB: Sizewell B (1.25 GW, data life 1995+41) was rebuilt from 2040.
+* NL: Borssele (0.485 GW, 2034) was rebuilt in 2035 (seen in the 2035 solve: `NL nuclear-2025` 1 488 MW_th).
+
+### 8.2 Change
+
+* **`electricity.nuclear_lto`** (`config.walloon.yaml`; `nuclear_helper.add_nuclear_lto`, called in
+  `add_brownfield`).
+  * From 2030, for each node of `fleet_mw_e`, one extendable `<node> nuclear LTO-<year>` link (carrier
+    `nuclear`) is offered, up to the fleet minus the standing vintages and earlier tranches.
+  * It uses the `nuclear retrofit` cost row: 1 200 EUR/kW_e + 183 EUR/kW_e/a over 10 years, i.e. the
+    Tihange 3 extension agreed with the cabinet.
+  * The corridor still sets the total. The new-build link is never counted as existing fleet.
+* **French new build only from 2040**: `extendable_nuclear_links` drops FR in 2030, and in 2035 on the
+  5-year grid. 2025 is unchanged, so the base year is unchanged.
+* **Fleets**:
+
+  | Node | Fleet kept (MW_e) | Basis |
+  |---|---|---|
+  | FR | 62 900 to 2040, 48 000 in 2045, 40 000 in 2050 | 57 units incl. Flamanville 3; RTE median path as the 900 MW units pass 60 |
+  | GB | 4 690 | Sizewell B to 2055 plus Hinkley Point C as the plant data carries it; AGRs closed by March 2030 |
+  | NL | 485 | Borssele beyond 2033 |
+
+* With 10-year tranches, the 2030 tranche expires in 2040 and is renewed against the 2040 fleet. France
+  can therefore follow the 55 / 54 GW of 2045 / 2050 on the 10-year grid.
+* Expected French build pattern:
+
+  | Year | Life extension | New build |
+  |---|---|---|
+  | 2030 | 49.8 GW_e | none |
+  | 2035 | 6.8 GW_e (1995 cohort) | none |
+  | 2040 | 49.8 GW_e again | 3.1 GW_e (Penly pair) |
+  | 2050 | 40 GW_e | about 11 GW_e |
+
+### 8.3 Sources (web research of 17 Dec 2026; official vs press as marked)
+
+* **EPR2**:
+  * EDF board approved the final investment decision for the first six units on 10/12/2026
+    (globenewswire.com, EDF release).
+  * Penly 1-2 first unit targeted for 2038, then 12-18 months between units (press, citing the
+    notification to the European Commission, 2038-2044).
+  * Gravelines 2038-2039 (public-debate dossier, debatpublic.fr, 03/2026) or about 2040 (press).
+  * Bugey: no date found, estimated 2041-2044.
+  * Phase 2 (8 units): EDF targets a final investment decision in 2030 (official, 8/12/2026), so 2040s.
+  * Flamanville 3: on the grid 21/12/2024, full power 14/12/2025.
+* **Existing French fleet**:
+  * ASN position of 23/02/2021 (900 MW) and ASNR decision 2025-DC-016 of 1/07/2025 (1300 MW): operation
+    for 10 years after the 4th periodic review.
+  * Draft ASNR opinion on operation beyond 60 years, 22/10/2026 (press).
+  * PPE3 decree in the Journal officiel of 13/02/2026: 380-420 TWh in 2030-2035.
+  * Cour des comptes (11/2025): Grand carénage 100.8 bn EUR for 2014-2035; operating beyond 60 years
+    costs about 51 EUR/MWh.
+* **GB**:
+  * AGRs: Heysham 1 / Hartlepool to 03/2028 (EDF, 09/2025; press of 07/2026 says 03/2030), Heysham 2 /
+    Torness to 03/2030.
+  * Sizewell B: heads of terms for a contract for difference to 2055 (gov.uk, 08/07/2026).
+  * Hinkley Point C unit 1 in 2030 (press, 02/2026).
+  * Sizewell C: final investment decision 22/07/2025, mid-2030s (not dated officially).
+  * Wylfa SMR (3 units, ≥1.4 GW): contract 04/2026, mid-2030s or later.
+* **NL**:
+  * Borssele licence ends 31/12/2033; amendment allowing longer operation proposed (cabinet letter,
+    17/10/2025; operation to 2054 reported, not confirmed).
+  * New large units: Terneuzen preferred site (12/2026), no vendor chosen. **The 2040 corridor of 2.1 GW
+    is optimistic.** The press puts commissioning in the late 2030s to 2040s, with no official date.
+    Left unchanged pending a decision.

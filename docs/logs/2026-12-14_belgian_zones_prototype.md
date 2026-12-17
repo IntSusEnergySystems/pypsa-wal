@@ -1183,3 +1183,38 @@ note D26:
     its AC link is now counted as an import.
 * The full zbe report builds without errors: about 1.5 min and 6.5 GB on a NIC6 node. The Maps
   page is 1 MB.
+
+## 17. Why the 2030 objective is high, and neighbouring nuclear as life extension (17 Dec 2026)
+
+**Question.** The 2035 objective (249.2 bn EUR/a) is far below 2030's (374.8 bn). Why?
+
+**Answer: accounting.** A myopic horizon's objective holds only the new build of that horizon plus the
+running costs of the year; earlier vintages are fixed. Split (`objective_split.py`, bn EUR/a):
+
+| Horizon | New capex | Running costs | Objective | All-asset capex + running costs |
+|---|---|---|---|---|
+| 2025 | 38.7 | 294.0 | 332.7 | 547 |
+| 2030 | 150.5 | 224.3 | 374.8 | 548 |
+| 2035 | 56.5 | 192.8 | 249.2 | 508 |
+| 2040 (10-year chain) | 106.6 | 157.0 | 263.6 | 479 |
+
+The pattern is in every chain, the three-region central included (374 → 262 bn from 2030 to 2040). It
+is not caused by the zones or by the 2035 horizon.
+
+* The 2030 new capex holds 45.1 bn of French nuclear: 49.8 GW_e rebuilt at EPR cost because the plant
+  data retires the French fleet at 38-41 years while the national-plan floor keeps 62.9 GW.
+* It also holds 27 bn of offshore, 16 bn of onshore wind and 15 bn of solar.
+* The all-asset column is the comparable yearly cost.
+
+**Fix (user, 17 Dec: "something realistic there").** Neighbouring fleets are now kept by life-extension
+tranches at the `nuclear retrofit` cost (`electricity.nuclear_lto`), and French new build opens in 2040
+only. Details and sources: `docs/nuclear-alignment-20260816.md` §8.
+
+* The capacities do not change; the corridors already followed the plans.
+* What changes: about 50 GW_e of French reactors are no longer new builds in 2030.
+* Expected effects:
+  * the 2030 objective drops by about 27 bn;
+  * from 2040, France's fleet can shrink to its 2045/2050 plan (the old ratchet held it at about 59.8 GW);
+  * Sizewell B (2040) and Borssele (2035) are extended rather than rebuilt.
+* **Not in any solved run yet**: the 2035 chain running now (§15) has the old representation.
+* Open: the NL 2040 corridor (2.1 GW of new units) is optimistic against the latest timelines.

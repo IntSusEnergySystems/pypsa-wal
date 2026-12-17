@@ -83,7 +83,7 @@ electricity:
     # data/walloon/agg_p_nom_minmax_demande_haute.csv already carry 2035 and 2045
     # columns and pin the actual capacity either way.
     extendable_nuclear_links:
-      2035: [FR, GB, NL, LU]
+      2035: [GB, NL, LU]          # no French new build before the first EPR2 (2038+)
       2045: [BEWAL, BEBRU, BEVLG, FR, GB, NL, LU]
 
   # Same value as every other horizon; listed so the new horizons do not fall

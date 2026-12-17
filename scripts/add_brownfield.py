@@ -28,6 +28,8 @@ from scripts.walloon_scripts.nuclear_helper import (
     add_BEWAL_nuclear,
     apply_nuclear_inflexibility,
     restart_options,
+    add_nuclear_lto,
+    lto_options,
     restart_retired_nuclear,
     retrofit_retired_nuclear,
 )
@@ -534,6 +536,9 @@ if __name__ == "__main__":
         costs=costs,
         plants=restart_options(snakemake.config),
     )
+    # Long-term operation of the existing foreign fleets at life-extension cost,
+    # instead of rebuilding them on the new-build link (17 Dec 2026).
+    add_nuclear_lto(n, planning_horizon, costs, lto_options(snakemake.config))
     apply_nuclear_inflexibility(n, snakemake.config)
 
     # Lever A (docs/co2-sequestration.md S5.2): the CO2StoP ceiling
