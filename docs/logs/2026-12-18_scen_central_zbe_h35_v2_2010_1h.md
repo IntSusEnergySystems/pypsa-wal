@@ -1,6 +1,6 @@
 # Solve log — `scen_central_zbe_h35_v2` and its three-region twin `scen_central_h35_v2`
 
-Status (18 Dec 2026, 10:25): **solving**. Launched 08:28 after the NIC6 maintenance (17 Dec 13:56 → 18 Dec about 07:40). Twin 2025 done 10:04; zonal 2025 and twin 2030 queued (estimated start 13:43, half the nodes draining), moved to the `ulg` account.
+Status (18 Dec 2026, 16:00): **solved**, both runs optimal at every horizon (chains 08:27 → 15:38). Reports building on NIC6; review and publication pending.
 This run follows the review of `scen_central_zbe_h35`
 (`2026-12-17_scen_central_zbe_h35_2010_1h.md` §10–§12).
 
@@ -55,13 +55,13 @@ code. Item numbers refer to the previous run log (§10 items, §11 findings R1�
 
 | Field | Value |
 |---|---|
-| Date of run (start → end) | 2026-12-18 07:43 (prepare) → pending |
+| Date of run (start → end) | 2026-12-18 07:43 (prepare) → 15:38 (last solve) |
 | Operator | Claude (agent) for S. Quoilin |
 | Run names (`run.name`) | `scen_central_zbe_h35_v2`, `scen_central_h35_v2` |
 | Run prefix (`run.prefix`) | `walloon` |
 | Config file(s) | `config/config.walloon.yaml config/config.walloon_5y.yaml config/config.walloon_h35_v2.yaml`, blocks `scen_central_zbe_h35_v2` and `scen_central_h35_v2` in `config/scenarios.walloon.yaml`, `cluster/config_cluster_nic6.yaml` |
-| Code version | pending (the commit of §0) |
-| Outcome | pending |
+| Code version | `a0c73905` (corrections of §0) with the report config of `1abae643`, synced 17 Dec |
+| Outcome | Both runs optimal at every horizon, first attempt, plain settings. All checks of §0.4 pass (§7.1) |
 
 ## 2. Goal of the run
 
@@ -88,6 +88,140 @@ As `scen_central_zbe_h35` (previous log §3), with the changes of §0. TIMES exp
 | Landing, reports, comparison | `p2h-zones/v2_after.sh` (NIC6 login node, pid 698670, one check every 10 min) | When the 10 networks exist and the orchestrator has stopped: landing of each run (`zones_land_job.sh`, one after the other), pypsa2html build of each (`p2h_job.sh build`), comparison zonal vs twin (`out/compare_v2`, reference `scen_central_h35_v2`) |
 | HTML report | pypsa2html `main` at `2a8e6e5` (new capacity charts and grid maps, §0.2), copied to `/scratch/users/s/q/squoilin/pypsa2html`; config `p2h-zones/config/pypsa2html.yaml` generated from the repo config (root, scenarios, output) | Checked on `scen_central_zbe_h35` (Maps and Capacities pages rebuilt on the login node, 4.4 GB, 4 min): the three regions with their real outlines, `zone hub` gone, producers positive and consumers negative |
 
-## 5.–11.
+## 5. Timings
 
-Pending.
+| Step | Zonal `scen_central_zbe_h35_v2` | Three-region `scen_central_h35_v2` |
+|---|---|---|
+| Prepare (both runs, one job) | 16 min (18 Dec 07:43 → 07:59) | same job |
+| Solve 2025 | 40 min 18 s, Gurobi 2 146 s (177 barrier iterations) | 1 h 35 min 15 s, Gurobi 5 521 s (624 iterations, slow tail from about 470) |
+| Solve 2030 | 1 h 01 min 03 s, 3 390 s (226) | 38 min 54 s, 2 115 s (192) |
+| Solve 2035 | 57 min 30 s, 3 164 s (220) | 32 min 25 s, 1 738 s (193) |
+| Solve 2040 | 57 min 50 s, 3 205 s (286) | 50 min 23 s, 2 801 s (241) |
+| Solve 2050 | 47 min 51 s, 2 639 s (291) | 39 min 46 s, 2 157 s (182) |
+| Brownfield steps | 19–24 s each | 19–24 s each |
+| Chain, first solve start → last solve end | 10:21 → 15:38 (5 h 17, of which about 50 min queued between horizons) | 08:27 → 14:04 (5 h 37, of which about 1 h 20 queued) |
+| Landing (`zones_land_job.sh`) | 2 min 05 s | 1 min 52 s |
+
+Every horizon of both runs solved at the first attempt with plain settings (no NumericFocus, no
+re-solve). The zonal 2040, which stalled in earlier runs, solved in 286 iterations. The zonal 2025 waited
+2 h in the queue (8 of the 12 `batch` nodes draining for maintenance); it started 10:21, a few minutes
+after the move to the `ulg` account (§4).
+
+## 6. Resource usage
+
+| Metric | Zonal | Three-region |
+|---|---|---|
+| LP size 2025 | 37.06 M rows, 16.18 M columns, 83.5 M nonzeros | 27.51 M rows, 12.87 M columns, 63.1 M nonzeros |
+| LP size 2035 (largest) | 39.06 M rows, 17.28 M columns, 91.5 M nonzeros | 29.47 M rows, 13.97 M columns, 70.7 M nonzeros |
+| LP size 2050 | 36.77 M rows, 16.29 M columns, 87.9 M nonzeros | 28.36 M rows, 13.60 M columns, 68.7 M nonzeros |
+| Peak RAM per solve (`MaxRSS` of the `.0` step, GiB) | 47.7 / 45.8 / 49.5 / 51.5 / 50.4 | 43.7 / 50.0 / 56.4 / 49.2 / 50.3 |
+| Request | 40 cores, 75 000 MB (71.5 GiB); 79 % at most | same |
+
+The zones add about 35 % to the LP (9.6 M rows in 2025) and take 1.1 to 1.8 times the three-region
+barrier time, except in 2025 (0.4: the three-region barrier had a slow tail).
+
+## 7. Results
+
+Both runs, all horizons: status `ok`, termination `optimal`. Checks by
+`pypsa-wal-data/tmp/zones_test/p2h/v2_checks.py` (both runs and the previous `scen_central_zbe_h35`),
+zone details by `results_h35.py`, French nuclear by `fr_nuclear.py` (NIC6 jobs, `p2h-zones/logs/`).
+
+| Objective, bn EUR/a | 2025 | 2030 | 2035 | 2040 | 2050 |
+|---|---|---|---|---|---|
+| Zonal v2 | 311.40 | 328.15 | 238.62 | 217.10 | 301.00 |
+| Three-region v2 | 311.36 | 327.69 | 238.38 | 215.59 | 299.81 |
+| Zonal, previous run (`scen_central_zbe_h35`) | 332.67 | 374.80 | 249.24 | 223.64 | 286.99 |
+| New investment, zonal v2 | 23.8 | 104.0 | 46.1 | 59.6 | 217.2 |
+| Running costs, zonal v2 | 287.6 | 224.1 | 192.5 | 157.5 | 82.9 |
+
+A myopic objective holds the investment of its own horizon plus that year's running costs; do not compare
+it across horizons.
+
+### 7.1 Checks of §0.4
+
+| Check | Expected | Zonal v2 | Verdict |
+|---|---|---|---|
+| French nuclear 2025 | 62.9 GW_e | 62.92 (fixed tranche 21.86 + vintages 1985–2005 39.41 + Flamanville 3 1.65) | OK (previous 39.4) |
+| GB nuclear 2025 | about 5.2 | 5.22 | OK (previous 8.66) |
+| Flamanville 3 standing | 1.65 GW_e on `FR nuclear-2025` | 1 650 MW_e, `p_nom_min = p_nom` | OK |
+| 2025 objective | no −1.5 bn FL3 credit, gas −14.3 bn, more French supply | −21.3 bn: new investment −14.8 (gas store −14.33), running costs −6.4 (France 62.9 GW instead of 39.4) | OK |
+| No French rebuild in 2030 | life extension only | `FR nuclear LTO-2030` 26.94 GW_e of 27.96 allowed, at the life-extension annuity (358 k EUR/MW_e·a against 905 k for new build); no new build | OK |
+| 2030 objective | about −27 (nuclear) −14.3 (gas) bn | −46.7 bn, all in new investment (150.5 → 104.0): nuclear about −35.5 (45.1 bn of new build replaced by 9.6 bn of extension), gas −14.3, the rest +3.3 | OK, larger than expected |
+| Belgian offshore 2050 | ≤ 6.27 GW | 6.27 (island 3.50, coast 2.77) | OK (previous 9.77) |
+| Walloon ground PV non-decreasing | from 2025 on | 0.90 / 0.90 / 0.90 / 4.92 / 5.95 GW. Standing vintages: 2020 (515 MW) and 2025 (382 MW) until 2040 | OK (previous 0.90 → 0.55 in 2035) |
+| Wallonia 2040: more solar | above 14.6 GW | 17.1 GW (ground 4.9, rooftop 12.2) | OK |
+| Wallonia 2040: lower import-cap shadow price | below 36 EUR/MWh | 3.3 EUR/MWh (cap 6.47 TWh, binding) | OK |
+| NL nuclear 2040 | 0.485 GW | 0.485 | OK (previous 2.1) |
+| Committed-grid factor out of the cost tables | 1 on every zone line after the solve | 0 lines with a factor ≠ 1 in 2025 and 2030 (column absent from 2035, no committed line left) | OK in the networks; report tables checked in §8 |
+| Gas storage not charged again | no 14.3 bn item | 0.001–0.006 bn per horizon, 599 TWh of working gas preset | OK |
+
+**2050 rises by 14.0 bn against the previous run** (301.0 against 287.0). This follows from D1: the
+3.5 GW of extra Belgian offshore that the previous run built in 2050 are replaced by more expensive
+supply, and the French fleet is 54.0 GW_e (previous 59.8).
+
+### 7.2 Zonal against three regions (identical inputs)
+
+| | 2025 | 2030 | 2035 | 2040 | 2050 |
+|---|---|---|---|---|---|
+| Objective, zonal − three-region (bn EUR/a) | +0.05 | +0.46 | +0.24 | +1.51 | +1.19 |
+| Walloon price, load-weighted (EUR/MWh), zonal / three-region | 90.9 / 90.9 | 127.4 / 118.4 | 107.2 / 106.0 | 104.0 / 99.7 | 131.2 / 121.8 |
+| Flemish price | 88.4 / 92.3 | 121.8 / 118.9 | 106.3 / 107.0 | 98.1 / 97.2 | 114.6 / 114.3 |
+| Brussels price | 92.0 / 92.1 | 126.6 / 119.3 | 112.5 / 107.3 | 105.4 / 97.8 | 160.0 / 116.1 |
+| Walloon solar (ground + rooftop, GW) | 2.7 / 2.7 | 5.9 / 5.9 | 9.3 / 9.3 | 17.1 / 17.0 | 23.7 / 20.4 |
+| Walloon import-cap shadow price (EUR/MWh) | – | 0 / 0 | 0 / 0 | 3.3 / 2.4 | 0 / 5.0 |
+| Belgian offshore (GW) | identical: 2.27 / 2.27 / 4.36 / 5.80 / 6.27 | | | | |
+| Nuclear, all countries | identical except BEWAL 2040 (1.00 against 1.03 GW_e) | | | | |
+
+* The zones cost 0.05 to 1.5 bn EUR/a, at most 0.7 % of the objective.
+* The zonal prices are those of the zone buses weighted by their load. Wallonia is 4 to 9 EUR/MWh dearer
+  in 2030, 2040 and 2050. **Brussels is 44 EUR/MWh dearer in 2050.** The zonal model has Brussels as
+  one bus, tied to the grid by a single fixed 150 kV corridor to Halle-Vilvoorde (850 MVA, about
+  600 MW usable). Brussels' time-mean price is below 160, so the gap sits in the high-load hours.
+* In 2050 the zonal run builds 3.8 GW more Walloon rooftop PV (17.8 against 13.9 GW) and 0.6 GW less
+  ground PV. Local generation replaces imports that the fixed 150/70 kV corridors cannot carry. With that,
+  Wallonia stays under its 2050 import cap, while the three-region twin hits it (5.0 EUR/MWh).
+
+### 7.3 Belgian grid, congestion and prices (zonal)
+
+* Belgian corridors and ties built per horizon: 0.10 / 0.18 / 1.21 / 4.41 / 14.67 GVA (previous run 0.13 /
+  0.25 / 1.25 / 4.21 / 15.93). EHV/HV transformation 17.7 / 19.0 / 21.4 / 24.8 / 31.5 GVA.
+* 2050 builds: Antwerpen–NL +2.3, Limburg North–NL +1.5, Gent–Coast +1.5 (previous run 2.8, inflated
+  by the offshore excess), Gent–Waasland +1.2, South Ardenne–North Ardenne +0.9.
+* Boucle du Hainaut and Ventilus: 6 GW usable each, at most 17 % mean load in 2050 and never at
+  their limit. They are floors, not choices.
+* Congestion rent on Belgian lines: 0.06 / 0.88 / 0.66 / 0.73 / 3.17 bn EUR/a.
+* Zonal spread (time mean of max − min over the 43 zone buses): 7 / 46 / 40 / 51 / 215 EUR/MWh; EHV buses
+  only 7 / 42 / 34 / 32 / 101.
+* **2050: the fixed 150/70 kV corridors set the Walloon and Brussels prices.**
+  * Time-mean prices of the most expensive Walloon HV buses: Brabant wallon 208, Namur HV 173,
+    Charleroi HV 162, Mons HV 160 EUR/MWh, against 92 at Huy HV.
+  * Corridors at their limit: Dendermonde–Halle-Vilvoorde 4 825 h, Halle-Vilvoorde–Brabant wallon
+    (189 MW usable) 3 899 h, Huy–Namur (189 MW) 3 144 h, Leuven–Huy 1 723 h,
+    Gent–Coast 150 kV 1 212 h, Hainaut West–Mons 1 016 h.
+  * These corridors are fixed by design (`_apply_line_rules`: no `s_nom_max` for the loss
+    approximation), and the HV-only zones have no EHV transformer to fall back on.
+* Negative prices: 1 622 h at Dendermonde, 1 483 at Huy HV, 1 325 at Waasland in 2050; minimum
+  −1 266 EUR/MWh. Same pattern as the previous run (Dendermonde 1 869 h).
+
+### 7.4 Nuclear
+
+| GW_e | 2025 | 2030 | 2035 | 2040 | 2050 |
+|---|---|---|---|---|---|
+| FR | 62.9 | 63.5 | 63.5 | 66.0 | 54.0 |
+| of which life extension (tranche of the horizon) | 21.9 | 26.9 | 28.7 | 28.0 (max) | 40.0 (max) |
+| GB | 5.2 | 2.8 | 4.5 | 9.1 | 14.0 |
+| NL | 0.5 | 0.5 | 0.5 | 0.5 | 7.0 |
+| BE (BEVLG + BEWAL) | 3.9 | 2.0 | 2.0 | 2.0 | 6.0 |
+
+* French new build: +1.45 GW_e in 2040 and +10.9 in 2050. **It is booked on the link
+  `FR nuclear-2025`** (Flamanville 3's), which `add_BEWAL_nuclear` makes extendable again from 2040, so
+  the new reactors carry build year 2025 (§10).
+* GB 2030 falls to 2.8 GW_e (AGR closures) before the 2035–2050 new build.
+
+Result folders (NIC6): `pypsa-wal-zones/results/walloon/scen_central_{zbe_,}h35_v2/`, landed in
+`pypsa-wal-zones-land/results/walloon/`, reports in `p2h-zones/out/scen_central_{zbe_,}h35_v2/` and the
+comparison in `p2h-zones/out/compare_v2/`. Nothing is pulled to the office computer.
+
+## 8.–12.
+
+Pending (publication, review, next steps).
