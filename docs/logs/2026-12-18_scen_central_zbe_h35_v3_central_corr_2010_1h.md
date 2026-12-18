@@ -68,6 +68,14 @@ evening); the table below lists them with their reason.
 | Chains | NIC6, orchestrators: central pid 1473939 (`pypsa-wal`), zonal pid 1477414 (`pypsa-wal-zones`) | Launched 21:15 and 21:19; 2025 jobs 196813 (central) and 196855 (zonal) queued on `ulg` |
 | Landing, reports, comparisons | `p2h-zones/v3_after.sh` (NIC6 login node, one per run, one check every 10 min) | When a chain ends: landing into `pypsa-wal-zones-land` (`zones_land_job.sh`, `SRC` = its run directory), pypsa2html build, then the comparison: zonal v3 against the v2 twin and v2 zonal (`out/compare_v3`, reference `scen_central_h35_v2`); corrected central against the published central (`out/compare_corr`, reference `scen_central`, whose report was rebuilt from its 19 Oct networks with today's pypsa2html, job 196712) |
 
+### 4.1 H3 in the first carried horizon (central, 2030 brownfield network, `h3_check.py`, login node)
+
+`GB nuclear-2030`, `NL nuclear-2030` and `LU nuclear-2030` exist, extendable, `p_nom` 0, build year 2030, at the
+new-build annuity (905 kEUR/MW_e/a), as listed for 2030 in `extendable_nuclear_links`. Every seed
+`<node> nuclear-2025` is fixed; `FR nuclear-2025` keeps Flamanville 3 (1 650 MW_e). The French and British
+life-extension tranches of 2030 are extendable (FR up to 27 964 MW_e, GB up to 3 440 MW_e) at 358 kEUR/MW_e/a.
+No `FR nuclear-2030` (France opens new build from 2040). As designed (D-C).
+
 ## 5.–12.
 
 Pending.
