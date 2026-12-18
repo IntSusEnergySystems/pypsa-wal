@@ -175,8 +175,13 @@ supply, and the French fleet is 54.0 GW_e (previous 59.8).
 * The zones cost 0.05 to 1.5 bn EUR/a, at most 0.7 % of the objective.
 * The zonal prices are those of the zone buses weighted by their load. Wallonia is 4 to 9 EUR/MWh dearer
   in 2030, 2040 and 2050. **Brussels is 44 EUR/MWh dearer in 2050.** The zonal model has Brussels as
-  one bus, tied to the grid by a single fixed 150 kV corridor to Halle-Vilvoorde (850 MVA, about
-  600 MW usable). Brussels' time-mean price is below 160, so the gap sits in the high-load hours.
+  one bus, attached to the Halle-Vilvoorde HV bus by an unlimited link (`BEBRU-BEVLG_HVV HV`,
+  100 GW), so it takes that bus's price: 160.1 EUR/MWh time-mean in 2050, against 110.5 at
+  Halle-Vilvoorde EHV. The EHV/HV transformer between them is never at its limit; the fixed 150 kV
+  corridors meshed with it are (Dendermonde–Halle-Vilvoorde 4 825 h, Halle-Vilvoorde–Brabant wallon
+  3 899 h), and through the meshed flows they set the HV price (`brussels_check.py`, NIC6 job 196030).
+  *Corrected 18 Dec evening: the first version blamed a single 850 MVA Brussels corridor, which the
+  model does not have (`_add_hv_lines` skips every corridor touching BEBRU).*
 * In 2050 the zonal run builds 3.8 GW more Walloon rooftop PV (17.8 against 13.9 GW) and 0.6 GW less
   ground PV. Local generation replaces imports that the fixed 150/70 kV corridors cannot carry. With that,
   Wallonia stays under its 2050 import cap, while the three-region twin hits it (5.0 EUR/MWh).
@@ -275,9 +280,10 @@ From the comparison report (`compare_v2`, reference the three-region twin):
 1. **The 150/70 kV corridors are fixed** (`_apply_line_rules`), and the HV-only zones (Hainaut West,
    Mons, Brabant wallon, Leuven, Westhoek) have no EHV transformer. In 2050 they set the Walloon and
    Brussels supply (§7.3, §7.5). A design decision (§12).
-2. **Brussels' only corridor** is `BEZHV BEBRU-BEVLG_HVV`: 850 MVA in the zone data, 6 circuits at
-   150 and 36 kV. Its rating and the 36 kV circuits should be checked against the source before the
-   next run; Brussels' load-weighted price is the first number this corridor moves.
+2. **Brussels** is attached to the Halle-Vilvoorde HV bus by an unlimited link; the 850 MVA corridor
+   of the zone data (`BEZHV BEBRU-BEVLG_HVV`) is not in the model. Its 2050 price is that HV bus's,
+   set by the saturated fixed 150 kV corridors around Halle-Vilvoorde (item 1). *Corrected 18 Dec
+   evening (the first version said Brussels hung on that 850 MVA corridor).*
 3. **French new build is booked on `FR nuclear-2025`** (Flamanville 3's link), which `add_BEWAL_nuclear`
    makes extendable again from 2040. Costs and capacities are right, the build year is not: charts by
    vintage show 12.4 GW_e of new reactors as 2025. Fix: a new-build link per horizon.
@@ -333,8 +339,11 @@ limit 61 % of the hours.
 * Belgium imports 13.4 TWh less and burns 10.6 TWh more gas, mostly in new CCGTs with capture in
   Wallonia (7.1 TWh) and Brussels (5.2 TWh). Walloon curtailment is 7.4 % against 0.
 * Belgian cost +2.4 bn EUR/a (Wallonia +1.5, Brussels +0.7).
-* **Cause:** the HV corridors are fixed by design, and Brussels hangs on one 150 kV corridor. In reality
-  Elia reinforces the 150 kV grid; the model cannot.
+* **Cause:** the HV corridors are fixed by design. Brussels, attached without limit to the
+  Halle-Vilvoorde HV bus, takes the price that the saturated corridors around Halle-Vilvoorde set there
+  (Dendermonde–Halle-Vilvoorde 4 825 h at the limit, Halle-Vilvoorde–Brabant wallon 3 899 h; the
+  EHV/HV transformer never). In reality Elia reinforces the 150 kV grid; the model cannot.
+  *Corrected 18 Dec evening: the first version said Brussels hung on one 850 MVA corridor.*
 * **To do:** §12, decision H1/H2 before the zonal 2050 results are used.
 
 **R2. French new reactors carry build year 2025** (§10 item 3): +1.45 GW_e in 2040 and +10.9 in 2050
@@ -383,6 +392,7 @@ minimum −1 266 EUR/MWh); hub links of zero cost must not be plotted (the repor
 |---|---|---|
 | H1 | **A: 150/70 kV corridors extendable, with a ceiling** | `s_nom_max` finite (loss approximation), e.g. today's rating + 2x; cost = the 380 kV corridors' cost per MW·km x a 150 kV factor, ×2 (an estimate, no source yet), with a sensitivity at ×1 and ×3. No transformer option in the HV-only zones for now (option B, if A leaves them congested) |
 | H2 | **A: check the Brussels corridor's rating, then expand through H1** | Verify the 850 MVA and the 36 kV share against the OSM extract (NIC6) and Elia's 2018 static data; correct the rating if needed. No 380 kV bus inside Brussels, no merge with Halle-Vilvoorde |
+| H2 (correction) | **No code change** | Taken back while implementing (18 Dec evening): the 850 MVA corridor H2 was about is not in the model; Brussels hangs on the Halle-Vilvoorde HV bus through an unlimited link, and what binds there are the 150 kV corridors that H1 makes extendable. Recorded in the v3 run log |
 | H3 | **A: one new-build nuclear link per horizon** | `<country> nuclear-<horizon>` extendable at the horizon's cost; the 2025 link stays fixed (Flamanville 3, earlier builds). Audit the name lookups (`nuclear-2025`), tests, and check that the nuclear fleets are unchanged |
 | H4 | **B: re-run `scen_central` alone on the 10-year grid first** | With H3 in the code; compare with the published `scen_central_20261019` on Belgian and Walloon indicators, then decide on the other 11 runs of the 19 Oct batch |
 | H5 | **A: all four `review_run.py` fixes** | Zonal-aware NTC check, no "0 vs 0" false positive, Belgian offshore ceiling check, agri-PV potential item checked first, then fixed |
