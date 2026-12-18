@@ -639,6 +639,75 @@ scen_central_h35_v2:
       2040: 6.47
       2050: 10.0
 
+# Decisions H1-H5 of the scen_central_zbe_h35_v2 review (18 Dec 2026): the zonal run
+# again (H1 and H3 in the code and the shared config). config/config.walloon_h35_v3.yaml.
+scen_central_zbe_h35_v3:
+  walloon_zones:
+    enable: true
+    zoning: zbe
+  sector:
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
+    rooftop_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_pv_rooftop_share_scen_central.csv
+    industry_cc_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_industrial_capture_scen_central.csv
+  electricity:
+    retrofit_nuclear_once: false
+  solving:
+    agg_p_nom_limits:
+      file: data/walloon/agg_p_nom_minmax_demande_haute.csv
+  self_sufficiency:
+    self_sufficiency_constraint: true
+    mode: absolute
+    nodes:
+    - BEWAL
+    limit_twh:
+      2030: 2.94
+      2035: 4.54
+      2040: 6.47
+      2050: 10.0
+
+# Decision H4 (18 Dec 2026): the published central re-run alone on its 10-year grid with
+# the corrections of 17-18 Dec, under a new name. config/config.walloon_corr.yaml.
+scen_central_corr:
+  sector:
+    # 2 Oct export (ICEDD's minor corrections, uploaded 2026-10-02 18:27,
+    # s3://intervectoriel/test/scenarios/times_20261002_scen_central_v01/).
+    # The two side files below were re-extracted from THIS file on 2026-10-04.
+    # docs/logs/2026-10-04_cabinet_batch_20261002_2010_1h.md §2.
+    # 2026-10-06 re-run on the SAME export, with two input changes in the
+    # central data files (no key of this block changed): the TIMES CO2 route
+    # closed in every horizon, and the ICEDD biogas cap on total Walloon
+    # biogas from 2025. docs/logs/2026-10-06_scen_central_2010_1h_noroute_biogas.md.
+    times_file: data/walloon/scen_central_v1_3gw_261019_1910.vd
+    rooftop_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_pv_rooftop_share_scen_central.csv
+    industry_cc_floor:
+      enable: true
+      node: BEWAL
+      file: data/walloon/times_industrial_capture_scen_central.csv
+  electricity:
+    retrofit_nuclear_once: false
+  solving:
+    agg_p_nom_limits:
+      file: data/walloon/agg_p_nom_minmax_demande_haute.csv
+  self_sufficiency:
+    self_sufficiency_constraint: true
+    mode: absolute
+    nodes:
+    - BEWAL
+    limit_twh:
+      2030: 2.94
+      2040: 6.47
+      2050: 10.0
+
+
 # Renewable-cost sensitivity of the central (17 Oct 2026): the cost of renewable
 # technologies - wind, PV, hydro, geothermal, solar heat and the biogas chain (investment,
 # FOM, VOM, fuel, lifetime; list in scripts/walloon_scripts/build_flat_res_costs.py) - is held flat at

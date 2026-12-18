@@ -134,6 +134,14 @@ DEFAULTS = {
         # 6 circuits) otherwise come out at 0.6 ohm and widen the LP's range.
         "x_min_ehv": 1.0,
         "x_min_hv": 0.5,
+        # 150/70 kV corridors (decision H1, 18 Dec 2026). Fixed by default. When
+        # extendable: up to `hv_max_factor` x the zone-data rating (a finite
+        # s_nom_max, which the loss approximation needs), at the 380 kV corridors'
+        # cost per MW·km x `hv_cost_factor` (150 kV carries less per circuit and
+        # runs more often in cable; the factor is an estimate, no source yet).
+        "hv_extendable": False,
+        "hv_max_factor": 3.0,
+        "hv_cost_factor": 2.0,
     },
     "transformers": {
         "enable": True,
@@ -661,7 +669,7 @@ def _replace_lines(n, data: ZoneData, cfg: dict, year: int) -> None:
 
 
 def _add_hv_lines(n, data: ZoneData, cfg: dict) -> None:
-    """150/70 kV corridors between HV-level buses (fixed AC lines).
+    """150/70 kV corridors between HV-level buses (AC lines; fixed unless `lines.hv_extendable`).
 
     AC lines rather than links: an HV corridor between two regions must count
     in the Walloon import cap, which sums every cross-region line. Corridors
@@ -679,7 +687,13 @@ def _add_hv_lines(n, data: ZoneData, cfg: dict) -> None:
     hv_lines = hv_lines[keep]
     v0 = hv_lines.b0.map(n.buses.v_nom).fillna(150.0)
     x = hv_lines.x.clip(lower=float(cfg["lines"].get("x_min_hv", 0.0))) * (v0 / 150.0) ** 2
-    s_max_pu = float(n.lines.loc[n.lines.index.str.startswith("BEZ "), "s_max_pu"].median())
+    ehv = n.lines.loc[n.lines.index.str.startswith("BEZ ")]
+    s_max_pu = float(ehv.s_max_pu.median())
+    # The 380 kV corridors cost `cost_per_mw_km x length` (_replace_lines; the
+    # committed-grid factor comes later, in _apply_line_rules).
+    cost_per_mw_km = float((ehv.capital_cost / ehv.length.replace(0, np.nan)).median())
+    lc = cfg["lines"]
+    ext = bool(lc.get("hv_extendable", False))
     n.add(
         "Line",
         hv_lines.index,
@@ -687,7 +701,9 @@ def _add_hv_lines(n, data: ZoneData, cfg: dict) -> None:
         bus1=hv_lines.b1.values,
         s_nom=hv_lines.s_nom.values,
         s_nom_min=hv_lines.s_nom.values,
-        s_nom_extendable=False,
+        s_nom_max=(hv_lines.s_nom * (float(lc.get("hv_max_factor", 1.0)) if ext else 1.0)).values,
+        s_nom_extendable=ext,
+        capital_cost=(cost_per_mw_km * float(lc.get("hv_cost_factor", 1.0)) * hv_lines.length).values,
         x=x.values,
         r=0.2 * x.values,
         length=hv_lines.length.values,
@@ -948,14 +964,24 @@ def place_regional_assets(n, data: ZoneData, cfg: dict, year: int, grouping_year
 
 
 def _apply_line_rules(n, data: ZoneData, cfg: dict, year: int) -> None:
-    # 150/70 kV corridors stay fixed. add_brownfield's set_transmission_limit
-    # makes every line extendable (s_nom_max stays inf), which the solve's loss
-    # approximation refuses ("requires finite s_nom_max for extendable branches").
+    # 150/70 kV corridors. add_brownfield's set_transmission_limit makes every
+    # line extendable (s_nom_max stays inf), which the solve's loss approximation
+    # refuses ("requires finite s_nom_max for extendable branches"). Fixed by
+    # default; with `lines.hv_extendable` (H1) they keep what earlier horizons
+    # built (s_nom, carried by brownfield) and may grow up to `hv_max_factor` x
+    # the zone-data rating.
     hv = n.lines.index[n.lines.index.str.startswith("BEZHV ")]
+    hv_ext = bool(cfg["lines"].get("hv_extendable", False))
     if len(hv):
-        n.lines.loc[hv, "s_nom_extendable"] = False
         n.lines.loc[hv, "s_nom_min"] = n.lines.loc[hv, "s_nom"]
-        n.lines.loc[hv, "s_nom_max"] = n.lines.loc[hv, "s_nom"]
+        if hv_ext:
+            base = data.hv_lines.s_nom.reindex(hv).fillna(n.lines.loc[hv, "s_nom"])
+            cap = base * float(cfg["lines"].get("hv_max_factor", 1.0))
+            n.lines.loc[hv, "s_nom_extendable"] = True
+            n.lines.loc[hv, "s_nom_max"] = np.maximum(cap, n.lines.loc[hv, "s_nom"])
+        else:
+            n.lines.loc[hv, "s_nom_extendable"] = False
+            n.lines.loc[hv, "s_nom_max"] = n.lines.loc[hv, "s_nom"]
     zl = n.lines.index[n.lines.index.str.startswith("BEZ ")]
     regions = set(cfg["regions"]) | {"BEBRU"}
     loc = n.buses.location
@@ -968,6 +994,8 @@ def _apply_line_rules(n, data: ZoneData, cfg: dict, year: int) -> None:
         tr = n.transformers.index[n.transformers.index.str.endswith(TRAFO_SUFFIX)]
         n.transformers.loc[tr, "r"] = 0.0
     internal = internal.difference(cand.index)
+    if hv_ext:
+        internal = internal.union(hv)
     if year <= int(cfg["lines"]["committed_until"]):
         f = float(cfg["lines"]["committed_cost_factor"])
         n.lines.loc[internal, "capital_cost"] *= f

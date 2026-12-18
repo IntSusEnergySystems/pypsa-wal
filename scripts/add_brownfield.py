@@ -25,8 +25,10 @@ from scripts.prepare_network import set_transmission_limit
 from scripts.add_existing_baseyear import add_build_year_to_new_assets
 
 from scripts.walloon_scripts.nuclear_helper import (
+    SEED_YEAR,
     add_BEWAL_nuclear,
     apply_nuclear_inflexibility,
+    is_new_build,
     restart_options,
     add_nuclear_lto,
     lto_options,
@@ -129,7 +131,12 @@ def add_brownfield(
             & (c.df[f"{attr}_nom_opt"] < capacity_threshold)
         )
         if c.name == "Link" and "carrier" in c.df.columns:
-            below &= c.df.carrier != "nuclear"
+            # The per-horizon new-build links (`XX nuclear-2040`, H3) are
+            # ordinary vintages: unbuilt, they go like any other asset.
+            per_horizon = is_new_build(c.df.index).to_numpy() & ~c.df.index.str.endswith(
+                f" nuclear-{SEED_YEAR}"
+            )
+            below &= (c.df.carrier != "nuclear") | per_horizon
         n_p.remove(c.name, c.df.index[below])
 
         # copy over assets but fix their capacity

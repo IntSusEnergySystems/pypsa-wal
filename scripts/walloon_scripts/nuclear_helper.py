@@ -11,6 +11,9 @@ import pandas as pd
 
 logger = logging.getLogger(__name__)
 
+#: Build year of the new-build seed `<node> nuclear-<SEED_YEAR>` (base year).
+SEED_YEAR = 2025
+
 # Carriers treated as nuclear for the availability / must-run bounds.
 # Retrofit links keep carrier ``nuclear``; the suffix is only on the name.
 NUCLEAR_CARRIER_PREFIX = "nuclear"
@@ -182,9 +185,13 @@ def add_BEWAL_nuclear(
     extendable_nuclear_nodes: dict = {2040: ["BEWAL"], 2050: ["BEWAL"]},
 ):
     """
-    Update the BEWAL nuclear link in the network to be extendable if 'nuclear' is
-    listed for the given planning horizon and also update nuclear link costs from
-    the processed cost table.
+    Open nuclear new build at the nodes listed for this planning horizon.
+
+    In the base year the seed `<node> nuclear-2025` itself becomes extendable
+    (what stands on it, e.g. Flamanville 3, is kept as `p_nom_min`). In a later
+    horizon a new link `<node> nuclear-<horizon>` is added, a copy of the seed
+    (bus, efficiency, costs, must-run bounds) with that build year; brownfield
+    carries it as an ordinary vintage afterwards.
 
     Parameters
     ----------
@@ -197,26 +204,63 @@ def add_BEWAL_nuclear(
         (default ``{2040: ["BEWAL"], 2050: ["BEWAL"]}``).
     """
 
-    if planning_horizon in extendable_nuclear_nodes.keys():
-        extendable_nuclear_links = [f"{bus} nuclear-2025" for bus in extendable_nuclear_nodes[planning_horizon]]
-        link_missing = [link for link in extendable_nuclear_links if link not in n.links.index]
-        extendable_nuclear_links = list(set(extendable_nuclear_links) - set(link_missing))
+    if planning_horizon not in extendable_nuclear_nodes.keys():
+        return
+    year = int(planning_horizon)
+    seeds = [f"{bus} nuclear-{SEED_YEAR}" for bus in extendable_nuclear_nodes[planning_horizon]]
+    link_missing = [link for link in seeds if link not in n.links.index]
+    if link_missing != []:
+        logger.warning(
+            "Requested nuclear link '%s' not found; unable to update costs.", link_missing
+        )
+    seeds = [link for link in seeds if link in n.links.index]
 
-        if link_missing != []:
-            logger.warning(
-                "Requested nuclear link '%s' not found; unable to update costs.", link_missing
-            )
+    if year <= SEED_YEAR:
+        # The base year builds on the seed itself (its build year is the base year).
+        if seeds:
+            n.links.loc[seeds, "p_nom_extendable"] = True
+            # What already stands on the seed (Flamanville 3 on `FR nuclear-2025`)
+            # is kept: only an expansion is a decision. With p_nom_min = 0 the
+            # 2025 solve scrapped Flamanville 3 and booked -1.5 bn EUR/a
+            # (scen_central_zbe_h35, run log §10 item 8).
+            preset = n.links.loc[seeds, "p_nom"].fillna(0.0)
+            floor = n.links.loc[seeds, "p_nom_min"].fillna(0.0)
+            n.links.loc[seeds, "p_nom_min"] = np.maximum(floor, preset)
+        return
 
-        if extendable_nuclear_links != []:
-            n.links.loc[extendable_nuclear_links, "p_nom_extendable"] = True
-            # What already stands on a new-build link (Flamanville 3 on
-            # `FR nuclear-2025` in the base year, a reactor built in an earlier
-            # horizon) is kept: only an expansion is a decision. With
-            # p_nom_min = 0 the 2025 solve scrapped Flamanville 3 and booked
-            # -1.5 bn EUR/a (scen_central_zbe_h35, run log §10 item 8).
-            preset = n.links.loc[extendable_nuclear_links, "p_nom"].fillna(0.0)
-            floor = n.links.loc[extendable_nuclear_links, "p_nom_min"].fillna(0.0)
-            n.links.loc[extendable_nuclear_links, "p_nom_min"] = np.maximum(floor, preset)
+    # Later horizons: one new-build link per horizon, `<node> nuclear-<year>`, a
+    # copy of the seed with this horizon's build year. Reopening the seed booked
+    # every later reactor as a 2025 vintage (2050: 12.4 GW_e of French EPRs;
+    # scen_central_zbe_h35_v2 run log, R2 / H3). The seed stays as brownfield left it.
+    for seed in seeds:
+        name = seed[: -len(str(SEED_YEAR))] + str(year)
+        if name in n.links.index:
+            n.links.at[name, "p_nom_extendable"] = True
+            continue
+        attrs = n.links.loc[seed].dropna().to_dict()
+        attrs.update(
+            p_nom=0.0,
+            p_nom_min=0.0,
+            p_nom_opt=0.0,
+            p_nom_extendable=True,
+            build_year=year,
+        )
+        n.add("Link", name=name, **attrs)
+        logger.info("Nuclear new build at %s in %s: link '%s'.", seed.split(" nuclear-")[0], year, name)
+
+
+def is_new_build(names, node: str | None = None) -> pd.Series:
+    """True for the new-build links `<node> nuclear-<year>` with year >= SEED_YEAR.
+
+    The seed and the per-horizon links of `add_BEWAL_nuclear`; not the plant-data
+    vintages (`FR nuclear-1990`), nor the LTO, retrofit or restart links.
+    """
+    names = pd.Index(names)
+    year = names.str.extract(r" nuclear-(\d{4})$")[0].astype(float)
+    out = year.ge(SEED_YEAR).fillna(False).to_numpy()
+    if node is not None:
+        out &= names.str.startswith(f"{node} nuclear-")
+    return pd.Series(out, index=names)
 
 
 def retrofit_retired_nuclear(
@@ -426,10 +470,11 @@ def add_nuclear_lto(n, planning_horizon, costs, options: dict, fixed: bool = Fal
         if nuclear.empty:
             logger.warning("Nuclear LTO at %s: no nuclear link to copy from; skipped.", node)
             continue
-        seed = f"{node} nuclear-2025"
-        # The new-build link is not part of the existing fleet, built or not:
-        # counting it would let an EPR displace the life extension it adds to.
-        standing = nuclear.loc[~nuclear.p_nom_extendable.astype(bool) & (nuclear.index != seed)]
+        seed = f"{node} nuclear-{SEED_YEAR}"
+        # The new-build links (the seed and the per-horizon ones) are not part of
+        # the existing fleet, built or not: counting them would let an EPR
+        # displace the life extension it adds to.
+        standing = nuclear.loc[~nuclear.p_nom_extendable.astype(bool) & ~is_new_build(nuclear.index).to_numpy()]
         standing_e = float((standing.p_nom * standing.efficiency).sum())
         room_e = max(target - standing_e, 0.0)
         template = nuclear.loc[seed] if seed in nuclear.index else nuclear.iloc[-1]

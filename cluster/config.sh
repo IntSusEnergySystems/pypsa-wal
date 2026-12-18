@@ -39,8 +39,14 @@ LIGHT_CPUS="${LIGHT_CPUS:-1}"
 # Time limit (minutes) of the light rules. They take seconds, but inheriting SOLVE_RUNTIME (12 h) kept
 # `add_brownfield` PENDING for hours on a busy NIC6 (backfill cannot place a long job; 10 Oct 2026).
 LIGHT_RUNTIME="${LIGHT_RUNTIME:-30}"
-# Slurm account passed to every job (both clusters: ceci).
-SLURM_ACCOUNT="${SLURM_ACCOUNT:-ceci}"
+# Slurm account passed to every job. NIC6: ulg (user's choice, 18 Dec 2026: the
+# ceci fair share was used up, 0.0099 against 0.9996 on ulg, and 40-core solves
+# waited hours). NIC5: ceci, the only association there.
+if [ "$REMOTE" = "nic6" ]; then
+    SLURM_ACCOUNT="${SLURM_ACCOUNT:-ulg}"
+else
+    SLURM_ACCOUNT="${SLURM_ACCOUNT:-ceci}"
+fi
 # Lmod module whose licence `setup` copies to ~/gurobi.lic, when the fixed
 # GUROBI_MODULE_LIC path below does not exist on the cluster (NIC6).
 GUROBI_MODULE="${GUROBI_MODULE:-}"

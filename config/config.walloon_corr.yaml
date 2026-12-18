@@ -1,0 +1,14 @@
+# Decision H4 (18 Dec 2026, docs/logs/2026-12-18_scen_central_zbe_h35_v2_2010_1h.md §12):
+# the published central (scen_central, 19 Oct batch) re-run alone on its own 10-year grid
+# with the corrections of 17-18 Dec (2025 neighbour nuclear, French life extension instead
+# of a 2030 rebuild, existing gas storage not re-charged, Dutch nuclear after 2040,
+# cumulative solar build-rate allowance, Walloon ground PV vintages, one nuclear new-build
+# link per horizon). Same inputs as scen_central otherwise; a new name keeps the published
+# networks untouched. Compared with scen_central_20261019 before deciding on the other 11
+# runs of that batch.
+#
+#   CONFIGFILE="config/config.walloon.yaml config/config.walloon_corr.yaml"
+run:
+  prefix: "walloon"
+  name:
+  - scen_central_corr

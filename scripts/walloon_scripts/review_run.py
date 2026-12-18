@@ -871,7 +871,8 @@ def check_agg_limits(nets, agg_file: Path, rep: Report) -> None:
             extra = (f", +{100 * tol:.2f}% corridor → {allowed:,.0f}" if tol > 0 else "")
             msg = (f"{y} {region}/{car}: total {tot:,.0f} {unit} vs max {cap:,.0f} "
                    f"(extendable tranche {ext:,.0f}{extra})")
-            if tot <= allowed * (1.0 + AGG_SOLVER_NOISE):
+            # + 1 MW: a zero cap against barrier dust (DE/LU nuclear "0 vs 0") is no breach
+            if tot <= allowed * (1.0 + AGG_SOLVER_NOISE) + 1.0:
                 rep.ok(sec, msg)
             elif abs(ext - cap) < max(1.0, 0.001 * cap):
                 rep.fail(sec, "cap bound the EXTENDABLE tranche only — " + msg,
@@ -901,7 +902,18 @@ def check_potentials(nets, pot_file: Path, rep: Report) -> None:
         tot, ext = float(g.p_nom_opt.sum()), float(g[g.p_nom_extendable].p_nom_opt.sum())
         cap = float(r.value)
         msg = f"{y} BEWAL {r.technology}: total {tot:,.0f} MW vs p_nom_max {cap:,.0f} (extendable {ext:,.0f})"
-        if tot <= cap * 1.001:
+        # The row is a fleet cap (the land-use constraint subtracts what stands).
+        # A cap below the standing fleet is a data question, not a breach by the
+        # solve: nothing new can be built (BEWAL ground PV 2025/2030: 200 MW
+        # against 897 MW standing, 18 Dec 2026).
+        ext_g = g[g.p_nom_extendable]
+        standing = float(g[~g.p_nom_extendable].p_nom_opt.sum() + ext_g.p_nom_min.fillna(0.0).sum())
+        new = float((ext_g.p_nom_opt - ext_g.p_nom_min.fillna(0.0)).clip(lower=0.0).sum())
+        if standing > cap * 1.001 and new <= 1.0:
+            rep.warn(sec, "potential below the standing fleet — " + msg,
+                     f"{standing:,.0f} MW stand, so no new build is possible this horizon; "
+                     f"check the p_nom_max row of {pot_file.name}")
+        elif tot <= cap * 1.001:
             rep.ok(sec, msg)
         elif abs(ext - cap) < max(1.0, 0.001 * cap):
             rep.fail(sec, "potential bound the extendable vintage only — " + msg,
@@ -1044,6 +1056,13 @@ def check_ntc(nets, ntc_dir: Path, rep: Report) -> None:
             else:
                 rep.ok(sec, msg)
 
+        # Zonal runs (walloon_zones): the zone corridors replace the region-pair
+        # NTC rows by design, so those caps do not apply; each corridor is checked
+        # against its own bounds instead.
+        zonal = is_zonal(n)
+        if zonal:
+            check_zone_corridors(n, y, rep, sec)
+
         # internal Belgian corridors: capped in the same file, or left to
         # lines.max_extension if no row exists
         for a, b in (("BEWAL", "BEVLG"), ("BEWAL", "BEBRU"), ("BEBRU", "BEVLG")):
@@ -1057,7 +1076,9 @@ def check_ntc(nets, ntc_dir: Path, rep: Report) -> None:
             cap = f"cap {want:,.0f} MW" if want == want else "no cap row"
             msg = (f"{y} {a}-{b}: {cap} | usable {usable:,.0f} | "
                    f"at limit {hours:.0%} of hours | rent {rent:,.0f} MEUR")
-            if want == want and usable > want * 1.02:
+            if zonal:
+                msg = msg.replace(cap, cap + " (region-pair cap, not applied in the zonal grid)")
+            if want == want and usable > want * 1.02 and not zonal:
                 rep.fail(sec, "usable capacity exceeds the cap — " + msg)
             elif hours > 0.5:
                 rep.warn(sec, "internal corridor saturated over half the year — " + msg,
@@ -1065,6 +1086,55 @@ def check_ntc(nets, ntc_dir: Path, rep: Report) -> None:
                          "reinforcement is credible")
             else:
                 rep.ok(sec, msg)
+
+
+def is_zonal(n) -> bool:
+    """A multinodal-Belgium network (walloon_zones): it has `BEZ ` zone corridors."""
+    return bool(n.lines.index.str.startswith("BEZ ").any())
+
+
+def check_zone_corridors(n, y, rep: Report, sec: str) -> None:
+    """Zone corridors (`BEZ`, `BEZHV`) within their own bounds."""
+    z = n.lines[n.lines.index.str.startswith(("BEZ ", "BEZHV "))]
+    if z.empty:
+        return
+    over = z[z.s_nom_opt > z.s_nom_max.fillna(np.inf) * (1 + AGG_SOLVER_NOISE) + 1.0]
+    under = z[z.s_nom_opt < z.s_nom_min.fillna(0.0) * (1 - AGG_SOLVER_NOISE) - 1.0]
+    msg = (f"{y} zone corridors: {len(z)}, built {float((z.s_nom_opt - z.s_nom).clip(lower=0).sum()) / 1e3:.2f} GVA, "
+           f"{int(z.s_nom_extendable.sum())} extendable")
+    if len(over) or len(under):
+        rep.fail(sec, "zone corridor outside its bounds — " + msg,
+                 f"above s_nom_max: {list(over.index[:5])}; below s_nom_min: {list(under.index[:5])}")
+    else:
+        rep.ok(sec, msg)
+
+
+def check_offshore_ceilings(nets, pot_file: Path, rep: Report) -> None:
+    """Offshore wind per region / country against the `offwind` p_nom_max rows.
+
+    Missing from earlier versions: scen_central_zbe_h35 built 9.77 GW of Belgian
+    offshore in 2050 against a 6.27 GW ceiling and the review passed it (R1 there).
+    The ceiling covers every vintage and every bus of the region (the island too).
+    """
+    sec = "4.2b · offshore ceilings"
+    if not pot_file or not pot_file.exists():
+        rep.warn(sec, f"{pot_file} not found — skipped")
+        return
+    pot = pd.read_csv(pot_file)
+    pot = pot[(pot.technology == "offwind") & (pot.parameter == "p_nom_max")]
+    for _, r in pot.iterrows():
+        y = int(r.year)
+        if y not in nets:
+            continue
+        n = nets[y]
+        g = n.generators[n.generators.carrier.str.startswith("offwind")
+                         & (n.generators.bus.map(n.buses.location) == r.bus)]
+        tot, cap = float(g.p_nom_opt.sum()), float(r.value)
+        msg = f"{y} {r.bus} offshore: {tot:,.0f} MW vs ceiling {cap:,.0f}"
+        if tot <= cap * (1 + AGG_SOLVER_NOISE) + 1.0:
+            rep.ok(sec, msg)
+        else:
+            rep.fail(sec, "offshore ceiling exceeded — " + msg)
 
 
 def check_import_cap(nets, rep: Report) -> None:
@@ -1271,6 +1341,7 @@ def main(argv=None) -> int:
                 agg = Path(m.group(1)) if m else None
             check_agg_limits(nets, agg, rep)
             check_potentials(nets, args.potentials, rep)
+            check_offshore_ceilings(nets, args.potentials, rep)
             check_ntc(nets, args.ntc_dir, rep)
             check_import_cap(nets, rep)
             check_co2(nets, rep)

@@ -1,0 +1,60 @@
+# Follow-up of scen_central_zbe_h35_v2 (18 Dec 2026): decisions H1-H5 of its run log
+# (docs/logs/2026-12-18_scen_central_zbe_h35_v2_2010_1h.md §12). Zonal run only: the
+# three-region twin scen_central_h35_v2 does not change with H1 (zones only) and is reused
+# as the like-for-like reference.
+#   * H1: 150/70 kV corridors extendable (walloon_zones.lines.hv_*, config.walloon.yaml);
+#   * H3: one nuclear new-build link per horizon (nuclear_helper.add_BEWAL_nuclear).
+#
+#   CONFIGFILE="config/config.walloon.yaml config/config.walloon_5y.yaml config/config.walloon_h35_v3.yaml"
+#
+# Grid 2025, 2030, 2035, 2040, 2050; myopic weights 5, 5, 5, 10, 10 = 35 years.
+run:
+  prefix: "walloon"   # back from walloon_5y: results next to the other zonal runs
+  name:
+  - scen_central_zbe_h35_v3
+scenario:
+  planning_horizons:
+  - 2025
+  - 2030
+  - 2035
+  - 2040
+  - 2050
+# National CO2 budgets per horizon (validated by build_common_parameters.py
+# --config ... --check, which reads them from the last overlay given).
+budget_national:
+  2030:
+    BEBRU: 0.45
+    BEVLG: 0.45
+    BEWAL: 0.45
+    DE: 0.45
+    FR: 0.45
+    GB: 0.45
+    NL: 0.45
+    LU: 0.45
+  2035:
+    BEBRU: 0.35
+    BEVLG: 0.35
+    BEWAL: 0.35
+    DE: 0.35
+    FR: 0.35
+    GB: 0.35
+    NL: 0.35
+    LU: 0.35
+  2040:
+    BEBRU: 0.25
+    BEVLG: 0.25
+    BEWAL: 0.15
+    DE: 0.25
+    FR: 0.25
+    GB: 0.25
+    NL: 0.25
+    LU: 0.25
+  2050:
+    BEBRU: 0.05
+    BEVLG: 0.05
+    BEWAL: 0.05
+    DE: 0.05
+    FR: 0.05
+    GB: 0.05
+    NL: 0.05
+    LU: 0.05

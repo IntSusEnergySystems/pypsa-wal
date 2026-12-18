@@ -429,6 +429,13 @@ walloon_zones:
     # grid cannot carry the dispatch at all (read as a flag).
     committed_until: 2030
     committed_cost_factor: 10.0
+    # 150/70 kV corridors extendable (decision H1, 18 Dec 2026): up to 3x their
+    # zone-data rating, at the 380 kV cost per MW·km x 2 (an estimate; sensitivity
+    # x1 / x3 planned). Fixed, they decided the 2050 supply of Wallonia and
+    # Brussels in scen_central_zbe_h35_v2 (run log R1).
+    hv_extendable: true
+    hv_max_factor: 3.0
+    hv_cost_factor: 2.0
   transformers:
     enable: true
     extendable: true

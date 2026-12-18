@@ -417,3 +417,44 @@ def test_offshore_hub_can_be_disabled():
     n, *_ = offshore_split("zbe", 2040, extra={"offshore_hub": {"enable": False}})
     assert "BEVLG PEI" not in n.buses.index and "BEVLG PEI export" not in n.links.index
     assert np.isclose(n.generators.at["BEVLG 0 offwind-ac-2040", "p_nom_max"], 8000.0)
+
+
+def _hv_extendable(year: int, factor: float = 3.0, cost: float = 2.0):
+    return split_network({"zoning": "zbe", "lines": {"hv_extendable": True, "hv_max_factor": factor,
+                                                    "hv_cost_factor": cost}},
+                         year=year, grouping_years=None)
+
+
+def test_hv_corridors_extendable_up_to_a_cap_at_a_150kv_cost():
+    """H1 (18 Dec 2026): the 150/70 kV corridors may grow up to hv_max_factor x
+    their zone-data rating, at the 380 kV cost per MW·km x hv_cost_factor."""
+    n, data, cfg = _hv_extendable(2040)
+    hv = n.lines.index[n.lines.index.str.startswith("BEZHV ")]
+    ehv = n.lines.index[n.lines.index.str.startswith("BEZ ")]
+    assert len(hv) and n.lines.loc[hv, "s_nom_extendable"].all()
+    base = data.hv_lines.s_nom.reindex(hv)
+    assert np.allclose(n.lines.loc[hv, "s_nom_max"], 3.0 * base)
+    assert np.allclose(n.lines.loc[hv, "s_nom_min"], n.lines.loc[hv, "s_nom"])
+    per_km = (n.lines.loc[ehv, "capital_cost"] / n.lines.loc[ehv, "length"]).median()
+    assert np.allclose(n.lines.loc[hv, "capital_cost"], 2.0 * per_km * n.lines.loc[hv, "length"])
+    # the default keeps them fixed
+    n0, *_ = split_network({"zoning": "zbe"}, year=2040, grouping_years=None)
+    hv0 = n0.lines.loc[n0.lines.index.str.startswith("BEZHV ")]
+    assert not hv0.s_nom_extendable.any() and np.allclose(hv0.s_nom_max, hv0.s_nom)
+
+
+def test_hv_corridors_carry_the_committed_deterrent_and_what_was_built():
+    n30, data, cfg = _hv_extendable(2030)
+    hv = n30.lines.index[n30.lines.index.str.startswith("BEZHV ")]
+    inner = hv[n30.lines.loc[hv, "bus0"].map(n30.buses.location).isin(["BEWAL", "BEVLG", "BEBRU"])
+               & n30.lines.loc[hv, "bus1"].map(n30.buses.location).isin(["BEWAL", "BEVLG", "BEBRU"])]
+    assert len(inner) and (n30.lines.loc[inner, bz.COST_FACTOR] == 10.0).all()
+    # a later horizon: brownfield carried a build above the cap; the cap never cuts it
+    n = toy_network()
+    bz.add_zone_grid(n, data, cfg, 2050, ntc_csv="data/walloon/ntc_2050.csv")
+    line = hv[0]
+    built = 4.0 * float(data.hv_lines.at[line, "s_nom"])
+    n.lines.loc[line, ["s_nom", "s_nom_max"]] = [built, np.inf]
+    bz.place_regional_assets(n, data, cfg, 2050)
+    assert n.lines.at[line, "s_nom_min"] == built and n.lines.at[line, "s_nom_max"] == built
+    assert n.lines.at[line, "s_nom_extendable"]
