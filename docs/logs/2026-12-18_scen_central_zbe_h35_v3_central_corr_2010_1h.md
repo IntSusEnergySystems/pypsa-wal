@@ -1,7 +1,7 @@
 # Solve log — `scen_central_zbe_h35_v3` (zonal) and `scen_central_corr` (published central, corrected)
 
-Status (18 Dec 2026, evening): **preparing**. Two prepare jobs on NIC6 (196695 zonal, 196696 central), gated
-launchers waiting on them.
+Status (18 Dec 2026, 21:20): **solving**. Both prepares done and gated; chains launched 21:15 (central) and
+21:19 (zonal); the 2025 solves wait for nodes (Slurm estimate 22:05 and 22:30).
 
 Follows the review of `scen_central_zbe_h35_v2` (`2026-12-18_scen_central_zbe_h35_v2_2010_1h.md` §11–§12).
 From this run on the user asked Claude to work autonomously and to document its decisions here (18 Dec,
@@ -63,6 +63,10 @@ evening); the table below lists them with their reason.
 | Code sync | both NIC6 directories, `rsync -rc` | Done: 10 files into `pypsa-wal-zones`; `pypsa-wal` received the current code (it held the 19 Oct batch code) |
 | Prepare | `nic5.sh prepare-remote`, 32 cores / 60 800 MB / 180 min, account `ulg` | zonal job 196695 (5 horizons), central job 196696 (2025, 2030, 2040, 2050) |
 | Gate and launch | `pypsa-wal-data/tmp/zones_test/p2h/v3_chain.sh` (one per run, office computer, background) | Waits for the prepare; `PREPARE_REMOTE_EXIT=0`; `v3_prepared_check.py` (v2 checks + H1: HV corridors extendable, finite cap, cost > 0, x10 in 2025; H3: no per-horizon link in the base year); dry run = 4 + 5 jobs (zonal), 3 + 4 (central); then `nic5.sh solve` |
+| Prepare result | NIC6 | Central 196696: 3 min 11 s (shared resources existed), `PREPARE_REMOTE_EXIT=0`. Zonal 196695: 14 min 57 s, 123 steps, `PREPARE_REMOTE_EXIT=0` |
+| Gate result | login node | Both: fixed French tranche, French fixed fleet 61.27 GW_e, Flamanville 3 kept (1 650 MW_e), GB 5.22 GW_e, no nuclear built after 2025, no per-horizon new-build link in 2025, gas storage preset (DE 320 TWh), Walloon standing ground PV 2020 vintage only (515 MW). Zonal: `v_nom_line` set, 60 lines at x10; **H1: 35 HV corridors extendable, `s_nom_max` = 3.00 x rating, 460 EUR/MW/km/a against 230 for the 380 kV corridors, x10 on all 35 in 2025**. Dry runs: 3 + 4 (central), 4 + 5 (zonal) |
+| Chains | NIC6, orchestrators: central pid 1473939 (`pypsa-wal`), zonal pid 1477414 (`pypsa-wal-zones`) | Launched 21:15 and 21:19; 2025 jobs 196813 (central) and 196855 (zonal) queued on `ulg` |
+| Landing, reports, comparisons | `p2h-zones/v3_after.sh` (NIC6 login node, one per run, one check every 10 min) | When a chain ends: landing into `pypsa-wal-zones-land` (`zones_land_job.sh`, `SRC` = its run directory), pypsa2html build, then the comparison: zonal v3 against the v2 twin and v2 zonal (`out/compare_v3`, reference `scen_central_h35_v2`); corrected central against the published central (`out/compare_corr`, reference `scen_central`, whose report was rebuilt from its 19 Oct networks with today's pypsa2html, job 196712) |
 
 ## 5.–12.
 
