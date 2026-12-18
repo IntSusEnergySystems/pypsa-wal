@@ -1,6 +1,6 @@
 # Solve log — `scen_central_zbe_h35_v2` and its three-region twin `scen_central_h35_v2`
 
-Status: **prepared, not launched**. NIC6's batch nodes have been in maintenance since 17 Dec 13:56.
+Status (18 Dec 2026, 08:30): **solving**. The chains were launched at 08:28, after the NIC6 maintenance (17 Dec 13:56 → 18 Dec about 07:40).
 This run follows the review of `scen_central_zbe_h35`
 (`2026-12-17_scen_central_zbe_h35_2010_1h.md` §10–§12).
 
@@ -55,7 +55,7 @@ code. Item numbers refer to the previous run log (§10 items, §11 findings R1�
 
 | Field | Value |
 |---|---|
-| Date of run (start → end) | pending |
+| Date of run (start → end) | 2026-12-18 07:43 (prepare) → pending |
 | Operator | Claude (agent) for S. Quoilin |
 | Run names (`run.name`) | `scen_central_zbe_h35_v2`, `scen_central_h35_v2` |
 | Run prefix (`run.prefix`) | `walloon` |
@@ -80,8 +80,10 @@ As `scen_central_zbe_h35` (previous log §3), with the changes of §0. TIMES exp
 | Phase | Where | Status (17 Dec 2026, evening) |
 |---|---|---|
 | Code sync | `pypsa-wal-zones` and the landing clone `pypsa-wal-zones-land`, content-only | Done. **Incident:** the first sync replaced 30 real TIMES `.vd` files in `pypsa-wal-zones/data/walloon/` with dangling links (they are symlinks on the office computer). They were restored with `cp -p` from the landing clone, which has the same checksum (`05ef2919…` for the export of this run) and the original mtime. The landing-clone sync excluded `*.vd` |
-| Prepare | NIC6 compute node, `prepare-remote`, job **178115** (32 cores, 60 800 MB, 180 min), 244 jobs for both runs | Queued (`ReqNodeNotAvail`: maintenance) |
+| Prepare | NIC6 compute node, `prepare-remote`, job **178115** (32 cores, 60 800 MB, 180 min), 244 jobs for both runs | Queued 17 Dec 17:14; ran 18 Dec 07:43–07:59 (16 min), `PREPARE_REMOTE_EXIT=0` |
 | Gate and launch | `pypsa-wal-data/tmp/zones_test/p2h/v2_chain.sh` (office computer, background, one ssh every 10 min) | Waits for 178115. Then: `PREPARE_REMOTE_EXIT=0`; `v2_prepared_check.py` on the 2025 networks (fixed French tranche, French fixed fleet 61.27 GW_e, Flamanville 3 kept, GB < 6 GW_e, no nuclear built after 2025, gas storage preset, `v_nom_line`, committed-grid factor recorded); dry run = 8 `add_brownfield` + 10 solves; then `nic5.sh solve` (40 cores / 75 000 MB, `SOLVE_RUNTIME=240`) |
+| Gate result (18 Dec 08:25) | login node | All checks OK for both runs: fixed French tranche, French fixed fleet 61.27 GW_e, Flamanville 3 kept (1 650 MW_e, `p_nom_min = p_nom`), GB 5.22 GW_e, no nuclear built after 2025, gas storage preset on 5 stores (DE 320 TWh), `v_nom_line` and 25 lines at ×10 (zonal). Walloon standing ground PV: the 2020 vintage only (515 MW), so no ground-PV retirement before 2045. Dry run 8 `add_brownfield` + 10 solves. **Launcher bug:** it waited for `squeue -j` to return nothing, but `squeue` errors out once Slurm has purged a finished job, so it looped from 07:59 to 08:25; fixed to `sacct` and re-run |
+| Chains | NIC6 `batch`, orchestrator pid 957642 | Launched 08:28: `scen_central_h35_v2` 2025 (job 180006) started 08:27, `scen_central_zbe_h35_v2` 2025 (180007) queued |
 | Landing, reports, comparison | `p2h-zones/v2_after.sh` (NIC6 login node, pid 698670, one check every 10 min) | When the 10 networks exist and the orchestrator has stopped: landing of each run (`zones_land_job.sh`, one after the other), pypsa2html build of each (`p2h_job.sh build`), comparison zonal vs twin (`out/compare_v2`, reference `scen_central_h35_v2`) |
 | HTML report | pypsa2html `main` at `2a8e6e5` (new capacity charts and grid maps, §0.2), copied to `/scratch/users/s/q/squoilin/pypsa2html`; config `p2h-zones/config/pypsa2html.yaml` generated from the repo config (root, scenarios, output) | Checked on `scen_central_zbe_h35` (Maps and Capacities pages rebuilt on the login node, 4.4 GB, 4 min): the three regions with their real outlines, `zone hub` gone, producers positive and consumers negative |
 
