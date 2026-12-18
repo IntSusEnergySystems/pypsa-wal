@@ -377,6 +377,16 @@ minimum −1 266 EUR/MWh); hub links of zero cost must not be plotted (the repor
 | H4 | Published 10-year central batch | re-run with D2/D3/D6, or not | compare the twin with the published `scen_central` first (2025 France 62.9 against 39.4 GW_e; 2030 objective) and decide |
 | H5 | `review_run.py` (§10 item 4) | confirm | the four script fixes |
 
+**Decisions (user, 18 Dec 2026, evening), one by one after a pros/cons review:**
+
+| # | Decision | Notes |
+|---|---|---|
+| H1 | **A: 150/70 kV corridors extendable, with a ceiling** | `s_nom_max` finite (loss approximation), e.g. today's rating + 2x; cost = the 380 kV corridors' cost per MW·km x a 150 kV factor, ×2 (an estimate, no source yet), with a sensitivity at ×1 and ×3. No transformer option in the HV-only zones for now (option B, if A leaves them congested) |
+| H2 | **A: check the Brussels corridor's rating, then expand through H1** | Verify the 850 MVA and the 36 kV share against the OSM extract (NIC6) and Elia's 2018 static data; correct the rating if needed. No 380 kV bus inside Brussels, no merge with Halle-Vilvoorde |
+| H3 | **A: one new-build nuclear link per horizon** | `<country> nuclear-<horizon>` extendable at the horizon's cost; the 2025 link stays fixed (Flamanville 3, earlier builds). Audit the name lookups (`nuclear-2025`), tests, and check that the nuclear fleets are unchanged |
+| H4 | **B: re-run `scen_central` alone on the 10-year grid first** | With H3 in the code; compare with the published `scen_central_20261019` on Belgian and Walloon indicators, then decide on the other 11 runs of the 19 Oct batch |
+| H5 | **A: all four `review_run.py` fixes** | Zonal-aware NTC check, no "0 vs 0" false positive, Belgian offshore ceiling check, agri-PV potential item checked first, then fixed |
+
 **Step 2: implementation (Claude, after step 1).** Code and tests for H1–H3 and H5; dry runs.
 
 **Step 3: re-run.** The zonal run only (`scen_central_zbe_h35_v3`, about 5.5 h on NIC6). The twin does
