@@ -213,6 +213,10 @@ Checks: `v2_checks.py` (job 199468, against v2 zonal and the v2 twin), `results_
    2035. Data question: is 200 MW the potential of new sites (then the rows should read standing + 200)?
 3. pypsa2html: attribution of EU-bus carriers (ammonia) to nodes by production location (§7.A).
 4. `v3_hv2` (x2) running; x3 only if x1 and x2 differ materially (D-K).
+5. `v3_hv2` 2035 (job 199824): the barrier destabilised around iteration 80 (objective back to 1e17) and
+   re-converged from there (iteration 115 at 676 / −34 bn, 19 Dec 05:45). Waited out per the solver rule
+   (plain settings; a 16-thread plain re-solve next if it ends sub-optimal; NumericFocus only with the
+   user's agreement).
 
 ## 8., 11., 12.
 
