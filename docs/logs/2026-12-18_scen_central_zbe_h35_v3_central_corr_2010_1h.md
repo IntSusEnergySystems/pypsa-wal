@@ -1,7 +1,7 @@
 # Solve log — `scen_central_zbe_h35_v3` (zonal) and `scen_central_corr` (published central, corrected)
 
-Status (18 Dec 2026, 21:20): **solving**. Both prepares done and gated; chains launched 21:15 (central) and
-21:19 (zonal); the 2025 solves wait for nodes (Slurm estimate 22:05 and 22:30).
+Status (19 Dec 2026, 03:20): central `scen_central_corr` **done and published** (§7.A, erratum); zonal v3 **solved**
+(§7, read as the x1 case after the H1 bug D-K); `scen_central_zbe_h35_v3_hv2` (x2) **solving** since 03:09.
 
 Follows the review of `scen_central_zbe_h35_v2` (`2026-12-18_scen_central_zbe_h35_v2_2010_1h.md` §11–§12).
 From this run on the user asked Claude to work autonomously and to document its decisions here (18 Dec,
@@ -127,6 +127,78 @@ the 2040 horizon, which stalled on 17 Oct, solved without a stall. Landing 1 min
 Published: `https://pypsa.squoilin.eu/scen_central_corr_20261219/` (hub, erratum page `review.html`, report,
 comparison), 19 Dec.
 
-## 5.–12. (zonal run)
+## 5. Timings and resources
 
-Pending.
+| Horizon | Zonal v3: job, barrier | Corrected central: job, barrier |
+|---|---|---|
+| 2025 | 1 h 07 min 39 s, 3 821 s (411 iterations, slow tail) | 51 min 52 s, 2 933 s (382) |
+| 2030 | 46 min 18 s, 2 545 s (225) | 35 min 57 s, 1 960 s (228) |
+| 2035 | 49 min 45 s, 2 703 s (223) | – |
+| 2040 | 1 h 18 min 56 s, 4 465 s (322, slow tail) | 36 min 01 s, 1 974 s (205) |
+| 2050 | 36 min 14 s, 1 933 s (210) | 34 min 08 s, 1 868 s (224) |
+| Chain (first solve start → last solve end) | 21:42 → 03:07 (5 h 25) | 21:42 → 00:48 (3 h 06) |
+| Peak RAM per solve (GiB) | 52.3 / 55.9 / 53.4 / 49.3 / 55.9 | 51.1 / 52.1 / 52.2 / 54.5 |
+
+All nine solves optimal at the first attempt with plain settings; two slow barrier tails (zonal 2025 and
+2040), waited out. Request 40 cores / 75 000 MB (71.5 GiB): 78 % at most. Both 2025 solves waited about 25 min
+for nodes on `ulg`.
+
+## 7. Results — zonal v3 (150/70 kV corridors extendable, priced x1 from 2030, D-K)
+
+Checks: `v2_checks.py` (job 199468, against v2 zonal and the v2 twin), `results_h35.py` (199469),
+`hv_builds.py` (199470), `brussels_check.py` (199471), `review_run.py` (199472).
+
+| | 2025 | 2030 | 2035 | 2040 | 2050 |
+|---|---|---|---|---|---|
+| Objective v3 (bn EUR/a) | 311.402 | 328.141 | 238.585 | 216.978 | 300.089 |
+| Objective v2 zonal | 311.402 | 328.149 | 238.621 | 217.100 | 300.996 |
+| Objective twin (three regions) | 311.356 | 327.687 | 238.378 | 215.593 | 299.808 |
+| Zonal − twin, v3 (v2) | +0.05 (+0.05) | +0.45 (+0.46) | +0.21 (+0.24) | +1.39 (+1.51) | **+0.28 (+1.19)** |
+| HV corridors built (GVA, cumulative) | 0 | 0.33 | 1.83 | 3.87 | 7.13 |
+| All Belgian zone corridors built (GVA) | 0.10 | 0.51 | 3.77 | 11.42 | 29.50 (v2 14.67) |
+| WAL price, load-weighted (EUR/MWh), v3 / v2 / twin | 90.9 / 90.9 / 90.9 | 127.2 / 127.4 / 118.4 | 107.9 / 107.2 / 106.0 | 103.0 / 104.0 / 99.7 | 125.8 / 131.2 / 121.8 |
+| BRU price, v3 / v2 / twin | 92.0 / 92.0 / 92.1 | 122.8 / 126.6 / 119.3 | 106.4 / 112.5 / 107.3 | 98.6 / 105.4 / 97.8 | **116.7 / 160.0 / 116.1** |
+| WAL rooftop PV (GW), v3 / v2 / twin | | | | 12.2 / 12.2 / 12.2 | 13.9 / 17.8 / 13.9 |
+| WAL ground PV (GW), v3 / v2 / twin | | | | 4.78 / 4.92 / 4.84 | 6.50 / 5.95 / 6.50 |
+| WAL import-cap dual (EUR/MWh), v3 / v2 / twin | | 0 / 0 / 0 | 0 / 0 / 0 | 3.7 / 3.3 / 2.4 | 5.3 / 0 / 5.0 |
+
+* **The 2050 artefact of v2 is gone.** The 150 kV-only zones are at 122–125 EUR/MWh (v2: Brabant wallon 208,
+  Namur 173); Brussels equals Halle-Vilvoorde (116.6 / 116.4) and the twin (116.1); Brussels has no gas plant
+  with capture (v2: 1.3 GW of CCGT CC); Walloon rooftop and ground PV equal the twin's. The zonal − twin cost
+  gap of 2050 falls from 1.19 to 0.28 bn.
+* **HV builds are cheap**: 7.1 GVA on 20 of the 35 corridors by 2050 for 6 MEUR/a of new annuity (x1); four
+  corridors reach their 3x cap in 2050 (Hainaut West–Mons, Gent–Waasland, and two more), two already in 2040
+  (Gent–Coast, Roeselare–Westhoek). Largest: Antwerpen–Waasland +1.54 GVA, Hainaut West–Mons +0.79,
+  Kortrijk–Hainaut West +0.78, Dendermonde–Halle-Vilvoorde +0.62.
+* **EHV/HV transformation**: 40.5 GVA in 2050, 23.5 GVA built (v2: 31.5 / 14.4); Halle-Vilvoorde 2 615 → 3 178 MVA.
+* **Congestion 2050**: zone spread 48 EUR/MWh on average (v2 215); no Belgian line at its limit 1 000 h or more
+  (v2: 6); rent 1.85 bn (v2 3.17); negative prices at most 809 h (South Ardenne), minimum −84 EUR/MWh (v2:
+  Dendermonde 1 622 h, −1 266).
+* **Before 2035** v3 equals v2 (x10 deterrent; 0.33 GVA of HV in 2030).
+* **Nuclear (H3)**: fleets identical to v2 in every horizon; `FR nuclear-2025` stays at Flamanville 3
+  (1 650 MW_e) and the new build is on `FR nuclear-2040` / `-2050` (v2 had it on the seed: 3 100 / 14 000 MW_e).
+
+**Review script** (`review_run.py`, fixed version): 2025 61 · 6 · 1, 2030 44 · 6 · 1, 2035 47 · 6 · 0,
+2040 47 · 5 · 1, 2050 44 · 5 · 3 (PASS · WARN · FAIL). The zonal NTC, "0 vs 0" and agri-PV false FAILs are gone
+(the agri-PV item is now a data WARN, D-E). Remaining FAILs:
+* NL nuclear 515 against 485 MW_e (2025, 2030): plant data, pre-existing.
+* **Neighbours' offshore above their ceilings** (new check, real, pre-existing): DE 72.2 GW against 70 in 2040
+  and 115.9 against 70 in 2050, FR 50.8 against 45 and GB 82.7 against 80 in 2050. The published central has the
+  same (DE 110.3, FR 48.2, GB 93.1 in 2050). Cause: `BEWAL_potentials` writes an `offwind` row onto each of
+  `offwind-ac`, `offwind-dc` and `offwind-float` separately, so a country can build up to three times its
+  ceiling (§10).
+
+## 10. Follow-ups
+
+1. **Neighbours' offshore ceilings are per sub-carrier** (found by the new H5 check). Proposal: one aggregate
+   `offwind-all` limit per country (the CCL corridors already group `offwind-ac/dc` as `offwind-all`), or split
+   the ceiling across the sub-carriers. Affects every run, including the published batch (DE 110 GW in 2050
+   against 70). To decide before the next batch.
+2. **Walloon ground PV 2025/2030 row** (D-E): 200 MW against 897 MW standing allows no new ground PV before
+   2035. Data question: is 200 MW the potential of new sites (then the rows should read standing + 200)?
+3. pypsa2html: attribution of EU-bus carriers (ammonia) to nodes by production location (§7.A).
+4. `v3_hv2` (x2) running; x3 only if x1 and x2 differ materially (D-K).
+
+## 8., 11., 12.
+
+Pending (after `v3_hv2`).
