@@ -298,4 +298,11 @@ Roeselare–Westhoek): the cap, not the cost, limits them.
 
 ## 8. Publication
 
-Pending (the v3_hv2 report is being rebuilt, D-M).
+| Site | Content |
+|---|---|
+| `https://pypsa.squoilin.eu/scen_central_corr_20261219/` (19 Dec, 01:30) | Erratum to the 19 Oct central: hub, `review.html` (what changed, which published numbers to read with care), report of `scen_central_corr`, comparison with the published central (rebuilt, D-J) |
+| `https://pypsa.squoilin.eu/scen_central_zbe_h35_v3_20261219/` (19 Dec, 12:30) | Zonal v3: hub, `review.html`, report of `v3_hv2` (x2, `pypsa/`), report of v3 (x1, `x1/`), comparison twin / v2 / v3 x1 / v3 x2 (`compare/`, reference the twin); links to the v2 site's twin report and to the corrected central |
+
+Built on NIC6 (pypsa2html `2a8e6e5`), staged in `pypsa-wal-data/tmp/zones_test/p2h/publish/<site>/html/` (35 and 86 MB),
+rsync `--delete --chmod=D755,F644` with `rsa_labothap`; every page answers 200. The v2 site's review page was corrected
+for the Brussels explanation (18 Dec evening). Nothing pulled to the office computer apart from the HTML.
