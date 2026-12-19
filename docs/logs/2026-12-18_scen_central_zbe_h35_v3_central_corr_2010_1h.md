@@ -174,6 +174,21 @@ Checks: `v2_checks.py` (job 199468, against v2 zonal and the v2 twin), `results_
 * **Congestion 2050**: zone spread 48 EUR/MWh on average (v2 215); no Belgian line at its limit 1 000 h or more
   (v2: 6); rent 1.85 bn (v2 3.17); negative prices at most 809 h (South Ardenne), minimum −84 EUR/MWh (v2:
   Dendermonde 1 622 h, −1 266).
+* **What the zones still change in 2050** (comparison `out/compare_v3`, twin / v2 / v3):
+
+  | 2050 | Belgium | Wallonia | Brussels |
+  |---|---|---|---|
+  | Net electricity import (TWh) | 38.1 / 24.7 / 35.3 | 10.0 / 1.6 / 10.0 | 13.5 / 5.0 / 14.2 |
+  | Gas-fired generation (TWh) | 16.5 / 27.1 / 18.2 | 3.2 / 11.2 / 3.9 | 1.9 / 7.4 / 1.3 |
+  | of which CCGT with capture (TWh) | 4.2 / 14.3 / 4.6 | 0 / 7.1 / 0 | 0.3 / 5.2 / 0 |
+  | Curtailment (%) | 1.1 / 4.7 / 2.0 | 0 / 7.4 / 1.6 | 10.3 / 0.9 / 12.3 |
+  | Gas power plants (GW) | 5.7 / 8.7 / 6.3 | 2.3 / 4.6 / 2.7 | 0.4 / 1.6 / 0.2 |
+  | Annual cost in the region (bn EUR/a) | 25.83 / 28.23 / 27.05 | 9.39 / 10.87 / 10.13 | 0.85 / 1.54 / 0.79 |
+  | Price, load-weighted (EUR/MWh) | 117.4 / 120.7 / 119.8 | 123.2 / 132.7 / 127.1 | 115.4 / 159.7 / 115.9 |
+
+  The zonal run is now close to the twin: Brussels matches it, Wallonia keeps a 4 EUR/MWh premium and
+  0.75 bn of regional cost (0.7 GW more gas plants, 1.6 % curtailment), from the remaining internal
+  congestion (South and North Ardenne, the zones with negative prices).
 * **Before 2035** v3 equals v2 (x10 deterrent; 0.33 GVA of HV in 2030).
 * **Nuclear (H3)**: fleets identical to v2 in every horizon; `FR nuclear-2025` stays at Flamanville 3
   (1 650 MW_e) and the new build is on `FR nuclear-2040` / `-2050` (v2 had it on the seed: 3 100 / 14 000 MW_e).
