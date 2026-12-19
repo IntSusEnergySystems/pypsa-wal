@@ -32,6 +32,8 @@ evening); the table below lists them with their reason.
 | D-F | `ulg` default on NIC6 only (`cluster/config.sh`); NIC5 stays `ceci` | The user's login has no `ulg` association on NIC5 (`sacctmgr`) |
 | D-G | Code sync to NIC6 by content (`rsync -rc`, no `-t`, `*.vd` and symlinks skipped) into both run directories | Copying local timestamps would move Snakemake's mtime triggers; `.vd` files are symlinks locally (the 17 Dec incident) |
 | D-H | The three-region twin is **not** re-run | H1 changes the zones only; H3 changes link names and vintages, not decisions (checked by the gate and §7 on the zonal run); the v2 twin stays the like-for-like reference |
+| D-I | **H4 outcome: the other 11 runs of the 19 Oct batch are not re-run now**; `scen_central_corr` is published as an erratum next to the published central, with the list of published numbers to read with care (§7.A) | Wallonia's 2030–2050 results, the purpose of the batch, move by less than 1 EUR/MWh and 0.1 GW of PV (§7.A). What moves (2025 around Belgium, system costs, neighbours' nuclear, Belgian offshore from 2040) is the same in every run of the batch and is documented once. A full re-run (about 44 solves) belongs with the next TIMES export |
+| D-J | The published central's report was **rebuilt from its landing tree** (`pypsa-wal-land`) with today's pypsa2html for the comparison, not taken from the 19 Oct site | The 19 Oct report was made by an older pypsa2html (different KPI set); a first rebuild from `pypsa-wal` skipped 91 sections because the landing CSVs live in `pypsa-wal-land` |
 
 ### 0.3 What to check in the results
 
@@ -76,6 +78,52 @@ new-build annuity (905 kEUR/MW_e/a), as listed for 2030 in `extendable_nuclear_l
 life-extension tranches of 2030 are extendable (FR up to 27 964 MW_e, GB up to 3 440 MW_e) at 358 kEUR/MW_e/a.
 No `FR nuclear-2030` (France opens new build from 2040). As designed (D-C).
 
-## 5.–12.
+## 7.A `scen_central_corr` against the published central (H4)
+
+Chain: 2025 (job 196813), 2030, 2040, 2050 solved 21:42 → 00:54, all optimal at the first attempt with plain settings;
+the 2040 horizon, which stalled on 17 Oct, solved without a stall. Landing 1 min 54 s, report 75 s, comparison
+`out/compare_corr` (reference: the published `scen_central`, rebuilt from `pypsa-wal-land`, D-J). Checks by
+`v2_checks.py` (job 199116) and the comparison CSV.
+
+| Corrected / published | 2025 | 2030 | 2040 | 2050 |
+|---|---|---|---|---|
+| Objective (bn EUR/a) | 311.36 / 332.63 | 327.69 / 374.26 | 259.85 / 262.01 | 298.70 / 285.26 |
+| FR nuclear (GW_e) | 62.9 / 39.4 | 63.5 / 62.9 | 66.0 / 66.0 | 54.0 / 59.8 |
+| GB nuclear (GW_e) | 5.2 / 8.7 | 2.8 / 4.7 | 9.1 / 9.1 | 14.0 / 14.0 |
+| NL nuclear (GW_e) | 0.5 / 0.5 | 0.5 / 0.5 | 0.5 / 2.1 | 7.0 / 7.0 |
+| Gas-store new capex (bn) | 0.00 / 14.33 | 0.00 / 14.33 | 0.00 / 14.33 | 0.00 / 14.33 |
+| Belgian offshore (GW) | 2.3 / 2.3 | 2.3 / 2.3 | 5.8 / 8.0 | 6.3 / 8.0 |
+| BE price, load-weighted (EUR/MWh) | 92.0 / 105.2 | 118.5 / 118.1 | 97.5 / 96.6 | 117.7 / 117.6 |
+| BE net electricity import (TWh) | 2.0 / −4.3 | 32.1 / 33.2 | 30.2 / 32.9 | 38.4 / 34.8 |
+| BE gas-fired generation (TWh) | 27.4 / 35.2 | 17.5 / 17.6 | 32.9 / 24.9 | 16.3 / 14.1 |
+| BE wind generation (TWh) | 17.2 / 17.2 | 28.4 / 28.5 | 48.9 / 57.8 | 50.0 / 56.9 |
+| BE gas plants (GW) | 5.6 / 5.6 | 5.6 / 5.5 | 6.5 / 4.9 | 5.6 / 4.0 |
+| BE net GHG (Mt) | 98.4 / 103.3 | 58.6 / 59.0 | 30.2 / 30.2 | 6.0 / 5.8 |
+| WAL price (EUR/MWh) | 91.1 / 104.5 | 118.9 / 119.0 | 99.1 / 98.6 | 124.1 / 123.7 |
+| WAL gas-fired generation (TWh) | 4.6 / 8.4 | 9.4 / 9.3 | 9.4 / 9.5 | 3.1 / 3.2 |
+| WAL net import (TWh) | −4.8 / −8.7 | −1.5 / −1.4 | 6.5 / 6.5 | 10.0 / 10.0 |
+| WAL solar, ground + rooftop (GW) | 2.7 / 2.7 | 5.9 / 5.9 | 16.4 / 16.3 | 20.4 / 20.4 |
+| WAL gas plants (GW) | 1.9 / 1.9 | 2.2 / 2.1 | 3.2 / 2.7 | 2.7 / 2.2 |
+| WAL import-cap dual (EUR/MWh) | – | 0 / 0 | 2.1 / 2.8 | 5.9 / 5.4 |
+| WAL annual cost in the region (bn EUR/a) | 5.64 / 5.98 | 5.67 / 5.91 | 7.02 / 7.13 | 9.34 / 9.31 |
+
+* **Attribution.** The inputs differ by every shared change since 19 Oct (`940fd473`): neighbour nuclear (life
+  extension `4b7b841a`, base year D2, NL D4), gas storage D6, the per-year Belgian offshore ceiling `7f9e75eb`
+  (2040/2050), the cumulative solar allowance D5, Walloon PV vintages P1, Brussels ground PV 0 (`c651eb94`), and
+  H3 (labels). 2025 and 2030 differences are the nuclear and gas-storage corrections; the 2040/2050 Belgian
+  differences are mostly the offshore ceiling.
+* **2025 and 2030 equal the v2 three-region twin** to six digits (311.356, 327.688 against 327.687): the base
+  year and the first step do not depend on the 5- or 10-year grid.
+* **French new build** under H3: `FR nuclear-2040` +1.45 GW_e and `FR nuclear-2050` +10.9 GW_e, with life-extension
+  tranches of 56.7 GW_e (2040, no 2035 tranche on this grid) and 40 GW_e (2050).
+* **Reporting artefact, Flemish final energy (−18 to −20 TWh in every horizon).** Ammonia is one EU bus
+  (`EU NH3`, load 44.9 TWh in both runs). pypsa2html attributes it to nodes by production: Haber-Bosch ran in
+  BEVLG (3.6 TWh_el) and GB (6.5) in the published run, in FR (9.2) in the corrected one (`nh3_check.py`, job
+  199156). Not a demand change; a pypsa2html follow-up (§10).
+
+Published: `https://pypsa.squoilin.eu/scen_central_corr_20261219/` (hub, erratum page `review.html`, report,
+comparison), 19 Dec.
+
+## 5.–12. (zonal run)
 
 Pending.
