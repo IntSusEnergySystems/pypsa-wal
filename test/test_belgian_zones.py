@@ -458,3 +458,20 @@ def test_hv_corridors_carry_the_committed_deterrent_and_what_was_built():
     bz.place_regional_assets(n, data, cfg, 2050)
     assert n.lines.at[line, "s_nom_min"] == built and n.lines.at[line, "s_nom_max"] == built
     assert n.lines.at[line, "s_nom_extendable"]
+
+
+def test_hv_cost_factor_survives_the_brownfield_cost_reset():
+    """add_brownfield's update_transmission_costs resets every line to `length x
+    HVAC overhead` before the zone rules run; the HV factor must be applied again
+    (v3 ran at x1 from 2030 because it was only set at creation, 19 Dec 2026)."""
+    cfg = bz.zones_config({"walloon_zones": {"enable": True, "zoning": "zbe",
+                                             "lines": {"hv_extendable": True, "hv_cost_factor": 2.0}}})
+    data = bz.load_zone_data(bz.zone_files(None, cfg))
+    n = toy_network()
+    bz.add_zone_grid(n, data, cfg, 2040, ntc_csv="data/walloon/ntc_2040.csv")
+    n.lines["capital_cost"] = 23.0 * n.lines.length  # what update_transmission_costs does
+    bz.place_regional_assets(n, data, cfg, 2040)
+    hv = n.lines.index[n.lines.index.str.startswith("BEZHV ")]
+    ehv = n.lines.index[n.lines.index.str.startswith("BEZ ")]
+    assert np.allclose(n.lines.loc[ehv, "capital_cost"], 23.0 * n.lines.loc[ehv, "length"])
+    assert np.allclose(n.lines.loc[hv, "capital_cost"], 46.0 * n.lines.loc[hv, "length"])

@@ -994,7 +994,17 @@ def _apply_line_rules(n, data: ZoneData, cfg: dict, year: int) -> None:
         tr = n.transformers.index[n.transformers.index.str.endswith(TRAFO_SUFFIX)]
         n.transformers.loc[tr, "r"] = 0.0
     internal = internal.difference(cand.index)
-    if hv_ext:
+    if hv_ext and len(hv):
+        # Price the HV corridors in every horizon, not only at creation: in a
+        # brownfield horizon `update_transmission_costs` has just reset every line
+        # to `length x HVAC overhead` (the 380 kV basis), which dropped the factor
+        # (scen_central_zbe_h35_v3 ran x1 from 2030, run log D-K). Basis: the
+        # 380 kV corridors' cost per MW·km, read before the committed factor below.
+        per_km = float((n.lines.loc[zl, "capital_cost"] / n.lines.loc[zl, "length"].replace(0, np.nan)).median())
+        if np.isfinite(per_km):
+            n.lines.loc[hv, "capital_cost"] = (
+                per_km * float(cfg["lines"].get("hv_cost_factor", 1.0)) * n.lines.loc[hv, "length"]
+            )
         internal = internal.union(hv)
     if year <= int(cfg["lines"]["committed_until"]):
         f = float(cfg["lines"]["committed_cost_factor"])
