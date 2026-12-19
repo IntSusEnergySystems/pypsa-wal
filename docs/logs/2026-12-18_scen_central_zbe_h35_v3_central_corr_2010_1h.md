@@ -115,7 +115,9 @@ the 2040 horizon, which stalled on 17 Oct, solved without a stall. Landing 1 min
 * **2025 and 2030 equal the v2 three-region twin** to six digits (311.356, 327.688 against 327.687): the base
   year and the first step do not depend on the 5- or 10-year grid.
 * **French new build** under H3: `FR nuclear-2040` +1.45 GW_e and `FR nuclear-2050` +10.9 GW_e, with life-extension
-  tranches of 56.7 GW_e (2040, no 2035 tranche on this grid) and 40 GW_e (2050).
+  tranches of 56.7 GW_e (2040, no 2035 tranche on this grid) and 40 GW_e (2050). Confirmed on the networks
+  (`fr_nuclear.py`, job 199169): in 2050 `FR nuclear-2040` (1 450 MW_e) is a fixed vintage with build year 2040,
+  `FR nuclear-2025` keeps Flamanville 3 only. H3 works through the solved chain.
 * **Reporting artefact, Flemish final energy (−18 to −20 TWh in every horizon).** Ammonia is one EU bus
   (`EU NH3`, load 44.9 TWh in both runs). pypsa2html attributes it to nodes by production: Haber-Bosch ran in
   BEVLG (3.6 TWh_el) and GB (6.5) in the published run, in FR (9.2) in the corrected one (`nh3_check.py`, job
