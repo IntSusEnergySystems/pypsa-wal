@@ -1,0 +1,7 @@
+# scen_central_corr with one offshore ceiling per country (R1, 24 Dec 2026): 2025 and 2030 are
+# taken over from scen_central_corr (no ceiling binds there), 2040 and 2050 are solved again.
+#   CONFIGFILE="config/config.walloon.yaml config/config.walloon_corr_r1.yaml"
+run:
+  prefix: "walloon"
+  name:
+  - scen_central_corr_r1

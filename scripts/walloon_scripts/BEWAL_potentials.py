@@ -13,6 +13,15 @@ logger = logging.getLogger(__name__)
 # Typical duration of Belgian TSO-connected BESS (Vilvoorde, Navagne, Storm, …).
 UTILITY_BATTERY_HOURS = 4.0
 
+#: The offshore wind sub-technologies one `offwind` potentials row covers.
+OFFSHORE_CARRIERS = ("offwind-ac", "offwind-dc", "offwind-float")
+
+#: Static bus column: ceiling (MW) on the whole offshore fleet of that location,
+#: standing vintages included, all sub-technologies together. Written from the
+#: `offwind` / `p_nom_max` rows, enforced by
+#: `solve_network.add_offshore_fleet_ceiling`.
+OFFSHORE_FLEET_MAX = "offwind_fleet_max"
+
 # Power/CHP links whose per-vintage `<bus> <carrier>-<year>` capacity a
 # potentials row may set. The three CC carriers are what `scen_noccsccgt` caps
 # at 0 MW: no capture on Walloon power generation, only on industrial processes
@@ -441,7 +450,17 @@ def update_BEWAL_potentials(n, planning_horizons, walloon_potentials=None):
             f"{carrier} is currently not a supported or valid technology."
         )
         if carrier == "offwind":
-            carriers_to_update = ["offwind-ac", "offwind-dc", "offwind-float"]
+            carriers_to_update = list(OFFSHORE_CARRIERS)
+            # The row is a national (marine spatial plan) total. The loop below
+            # writes it on each sub-technology, and the solve's land-use step
+            # subtracts the standing fleet per sub-technology, so nothing bounded
+            # their sum: DE built 115.9 GW in 2050 against 70 (scen_central and
+            # every run since; found 19 Dec 2026, R1). Keep the total on the bus
+            # and let the solve enforce it on the fleet.
+            if attr == "p_nom_max" and bus in n.buses.index and np.isfinite(potential):
+                if OFFSHORE_FLEET_MAX not in n.buses:
+                    n.buses[OFFSHORE_FLEET_MAX] = np.nan
+                n.buses.loc[bus, OFFSHORE_FLEET_MAX] = float(potential)
         elif carrier in n.generators.carrier.unique() and carrier not in [
             "solid biomass",
             "biogas",

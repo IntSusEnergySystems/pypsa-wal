@@ -45,6 +45,10 @@ from linopy.remote.oetc import OetcCredentials, OetcHandler, OetcSettings
 from pypsa.descriptors import get_activity_mask
 from pypsa.descriptors import get_switchable_as_dense as get_as_dense
 from scripts.prepare_sector_network import determine_emission_sectors
+from scripts.walloon_scripts.BEWAL_potentials import (
+    OFFSHORE_CARRIERS,
+    OFFSHORE_FLEET_MAX,
+)
 from scripts.walloon_scripts.named_pins import (
     add_co2_capture_limit,
     add_co2_disposal_own_capture,
@@ -199,6 +203,59 @@ def add_land_use_constraint(n: pypsa.Network, planning_horizons: str) -> None:
         ]
 
     n.generators["p_nom_max"] = n.generators["p_nom_max"].clip(lower=0)
+
+
+def offshore_headroom(n: pypsa.Network) -> pd.Series:
+    """
+    New offshore wind (MW) each location may still build under its fleet ceiling.
+
+    The ceiling is the bus column ``OFFSHORE_FLEET_MAX`` (national marine spatial
+    plan totals, written by ``update_BEWAL_potentials``); what stands is every
+    non-extendable offshore generator of the location, whatever its bus (a zonal
+    Belgium has the coast zone and the energy island) and sub-technology. Never
+    below the extendable lower bounds, so a fleet already above its ceiling
+    blocks new build instead of making the LP infeasible. Empty without the column.
+    """
+    if OFFSHORE_FLEET_MAX not in n.buses:
+        return pd.Series(dtype=float)
+    cap = n.buses[OFFSHORE_FLEET_MAX].astype(float)
+    cap = cap[np.isfinite(cap)]
+    gens = n.generators[n.generators.carrier.isin(OFFSHORE_CARRIERS)]
+    loc = gens.bus.map(n.buses.location)
+    ext = gens.p_nom_extendable.astype(bool)
+    standing = gens.p_nom[~ext].groupby(loc[~ext]).sum().reindex(cap.index).fillna(0.0)
+    floor = gens.p_nom_min[ext].groupby(loc[ext]).sum().reindex(cap.index).fillna(0.0)
+    return (cap - standing).clip(lower=floor)
+
+
+def add_offshore_fleet_ceiling(n: pypsa.Network) -> None:
+    """
+    Bound the whole offshore fleet of a location, all sub-technologies together.
+
+    ``p_nom_max`` holds the same national total on each of offwind-ac, -dc and
+    -float, so on its own it allows up to three times the ceiling (R1, 19 Dec
+    2026: DE 115.9 GW in 2050 against 70, FR 50.8 / 45, GB 82.7 / 80).
+    """
+    room = offshore_headroom(n)
+    ext_i = n.generators.index[
+        n.generators.p_nom_extendable.astype(bool)
+        & n.generators.carrier.isin(OFFSHORE_CARRIERS)
+        & n.generators.bus.map(n.buses.location).isin(room.index)
+    ]
+    if ext_i.empty:
+        return
+    location = n.generators.bus[ext_i].map(n.buses.location)
+    p_nom = n.model["Generator-p_nom"]
+    dim = p_nom.dims[0]
+    for loc, members in location.groupby(location).groups.items():
+        n.model.add_constraints(
+            p_nom.sel({dim: list(members)}).sum() <= float(room[loc]),
+            name=f"offshore_fleet_max-{loc}",
+        )
+    logger.info(
+        "Offshore fleet ceilings (all sub-technologies), headroom in MW: %s",
+        room.reindex(sorted(location.unique())).round(0).to_dict(),
+    )
 
 
 def add_solar_potential_constraints(n: pypsa.Network, config: dict) -> None:
@@ -966,6 +1023,21 @@ def add_CCL_constraints(
             .replace(np.inf, np.nan)
         )
         remaining_max.index = remaining_max.index.rename({"bus": "country"})
+        # `p_nom_max` summed over the offshore sub-technologies counts the
+        # national ceiling up to three times; the fleet ceiling is the real
+        # remainder, and a floor above it would contradict
+        # `add_offshore_fleet_ceiling`.
+        room = offshore_headroom(n)
+        off = gens.carrier == "offwind-all"
+        if len(room) and off.any():
+            groups = grouper[off].assign(location=gens.bus[off].map(n.buses.location))
+            groups = groups.drop_duplicates()
+            groups["room"] = groups.location.map(room)
+            fleet = groups.groupby(["bus", "carrier"]).room.sum(min_count=1)
+            incomplete = groups.groupby(["bus", "carrier"]).room.apply(lambda r: r.isna().any())
+            fleet = fleet[~incomplete]
+            fleet.index = fleet.index.rename({"bus": "country"})
+            remaining_max = pd.concat([remaining_max, fleet], axis=1).min(axis=1)
         rhs = rhs.clip(upper=remaining_max.reindex(rhs.index).fillna(np.inf))
         remaining_max_links = (
             pd.concat(
@@ -2255,6 +2327,8 @@ def extra_functionality(
         add_SAFE_constraints(n, config)
     if constraints["CCL"] and n.generators.p_nom_extendable.any():
         add_CCL_constraints(n, config, planning_horizons)
+    if not n._multi_invest:
+        add_offshore_fleet_ceiling(n)
 
     reserve = config["electricity"].get("operational_reserve", {})
     if reserve.get("activate"):

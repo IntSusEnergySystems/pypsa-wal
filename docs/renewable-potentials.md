@@ -68,6 +68,15 @@ no more meaningful than 2 MW/km² was.
 These replace four *undocumented* `BEVLG,offwind,p_nom_max,inf` rows that carried
 no source at all.
 
+**These are fleet totals, and the solve enforces them as such since 2026-12-24.** Until then an
+`offwind` row was written on each of `offwind-ac`, `-dc` and `-float`, and the land-use step subtracts
+the standing fleet per sub-technology, so nothing bounded their sum: DE reached 115.9 GW in 2050
+against 70, FR 50.8 / 45, GB 82.7 / 80 (published 19 Oct central: 110.3 / 48.2 / 93.1). Now
+`update_BEWAL_potentials` also keeps the total on the bus (`offwind_fleet_max`) and
+`solve_network.add_offshore_fleet_ceiling` bounds new build of every sub-technology and every bus of
+the location (coast zone and energy island in a zonal Belgium) by the total minus what stands.
+Belgium never exceeded its row: it only builds `offwind-ac`. Tests: `test/test_offshore_fleet_ceiling.py`.
+
 ### 2.1 The Belgian 8 GW: where it comes from, and when it can be unlocked
 
 **Reviewed 2026-12-17, implemented the same day (upper estimate).** Several elia.be and belgium.be pages refuse scripted
