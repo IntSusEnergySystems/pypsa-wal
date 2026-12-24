@@ -562,6 +562,7 @@ its interface with the DSOs. The plan uses it where it exists and falls back on 
 elsewhere.
 
 **Step 0 — measured DSO infeed (`ods091` / `ods090`).**
+*24 Dec 2026: obtained. Monthly archives from February 2025 are in the Export tab of `ods091`; no collector is needed. Analysis and integration proposal: [`elia-dso-demand-plan.md`](elia-dso-demand-plan.md).*
 * `ods091` gives the last value, in MW, for each of 360 injection stations, refreshed
   every 5 minutes: EAN, region, town, station, DSO (ORES, RESA, …), MV voltage. 139
   stations are Walloon. Checked live on 25 Nov 2026.
@@ -989,7 +990,7 @@ the longest lead time, and P1 can proceed on public data in the meantime.
 ## 11. Data requests
 
 **Elia** (each item makes a step exact; none is a blocker):
-1. Restoring the `ods090` archive, or sending one year of per-minute (or 15-minute)
+1. *(Partly answered, Dec 2026: archives from February 2025 are in the Export tab of `ods091`. Still open: earlier years, 15–30 April 2026, direct customers per substation.)* Restoring the `ods090` archive, or sending one year of per-minute (or 15-minute)
    infeed per DSO station, plus the annual offtake of Elia-connected customers
    aggregated per substation → replaces the load proxy (§5.2).
 2. The current static grid data with 150 kV and 70 kV lines and transformer MVA per

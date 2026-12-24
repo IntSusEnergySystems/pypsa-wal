@@ -39,7 +39,7 @@ used, so the unit does not matter.
 | **Elia high-voltage grid map 2023** (PDF) | elia.be behind Cloudflare; no direct link found | Download by hand from elia.be → our infrastructure. Ground truth for the 150/70 kV topology |
 | **Purchala et al. 2005**, IEEE PES GM, doi 10.1109/PES.2005.1489581 (Table I, r/x of the 70–380 kV Belgian grid) | paywalled; no open-access copy (Unpaywall, OpenAlex, Lirias unreachable) | Through the ULiège IEEE Xplore access. Only for validating 70/150 kV parameters |
 | **Walloon PV per commune** (SPW Énergie, carte dynamique) and **Brussels PV per commune** | no downloadable per-commune table found (opendata.wallonie.be unreachable; data.brussels 403) | Ask SPW Énergie / Bruxelles Environnement, or use the commune data of `workflow_pv_wal`. The prototype uses Elia's per-province PV instead. Flanders is covered (VEKA per-commune file, downloaded, not yet used) |
-| **Elia ods090** (per-minute archive of the DSO infeed per station) | every monthly file returns 403 (Azure blob) | The plan's data request to Elia (§11); start collecting ods091 meanwhile |
+| **Elia ods090** (archive of the DSO infeed per station) | every monthly file still returns 403 (Azure blob) | **Obtained another way, 24 Dec 2026:** the monthly archives are in the Export tab of ods091 (Feb 2025 – Nov 2026, one reading every 2 minutes, 288 MB), kept in `sources/elia_ods091/`. Not used by the builder yet: `docs/elia-dso-demand-plan.md` |
 
 ## Known limits of the derived data
 

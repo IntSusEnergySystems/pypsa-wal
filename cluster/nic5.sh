@@ -320,6 +320,14 @@ cmd_push() {
 # Keep Snakemake/Gurobi caches off $HOME — CÉCI home has a 200k-file quota and
 # Miniforge alone exceeds it; scratch (BeeGFS) has ~100+ TB free and no such limit.
 REMOTE_ENV='source $HOME/miniforge3/etc/profile.d/conda.sh && conda activate '"$ENV_NAME"' && unset PYTHONPATH && export GRB_LICENSE_FILE=$HOME/gurobi.lic && export XDG_CACHE_HOME='"$REMOTE_DIR"'/.cache && export TMPDIR='"$REMOTE_DIR"'/tmp && mkdir -p "$XDG_CACHE_HOME" "$TMPDIR"'
+# SKIP_REMOTE_CHECKS=1: do not re-check cached downloads (data.pypsa.org, zenodo.org) while building
+# the DAG; the files are in the cache. Zenodo answered 403 to NIC6 on 24 Dec 2026, which stops every
+# Snakemake call, solves included. The variable must also reach the jobs, hence --envvars.
+SKIP_ENVVAR=""
+if [ "${SKIP_REMOTE_CHECKS:-0}" = "1" ]; then
+    REMOTE_ENV="$REMOTE_ENV && export SNAKEMAKE_STORAGE_CACHED_HTTP_SKIP_REMOTE_CHECKS=1"
+    SKIP_ENVVAR="SNAKEMAKE_STORAGE_CACHED_HTTP_SKIP_REMOTE_CHECKS"
+fi
 
 cmd_solve() {
     local solve_cpus targets log pidf pid
@@ -353,7 +361,7 @@ cmd_solve() {
         setsid bash -c \"snakemake --configfile $CONFIGFILE $CLUSTER_CONFIG \
             --executor slurm --jobs $MAX_SLURM_JOBS \
             --rerun-triggers mtime --rerun-incomplete --keep-going --printshellcmds \
-            --envvars XDG_CACHE_HOME TMPDIR GRB_LICENSE_FILE \
+            --envvars XDG_CACHE_HOME TMPDIR GRB_LICENSE_FILE $SKIP_ENVVAR \
             --default-resources slurm_partition=$SOLVE_PARTITION runtime=$SOLVE_RUNTIME mem_mb=$DEFAULT_MEM_MB slurm_account=$SLURM_ACCOUNT \
             --set-resources solve_sector_network_myopic:cpus_per_task=$solve_cpus \
                 solve_sector_network_myopic:runtime=$SOLVE_RUNTIME \
